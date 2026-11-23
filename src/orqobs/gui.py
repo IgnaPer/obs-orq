@@ -115,9 +115,12 @@ def run_gui(adapters: list, config: Config, config_path: str | None = None) -> N
 
     def shown() -> None:
         _set_icon(window)
+        _set_taskbar_identity(window)
 
     window.events.shown += shown
-    webview.start()
+    # el ícono se pasa a start(): el backend WinForms lo fija al crear el formulario, antes de mostrarlo, y así la
+    # barra de tareas toma la luna desde el principio (set posterior no siempre refresca el botón)
+    webview.start(icon=str(ICON) if ICON.is_file() else None)
 
 
 def _set_icon(window) -> None:
@@ -126,5 +129,73 @@ def _set_icon(window) -> None:
         if sys.platform == "win32" and ICON.is_file():
             from System.Drawing import Icon  # type: ignore[import-not-found]
             window.native.Icon = Icon(str(ICON))
+    except Exception:
+        pass
+
+
+def _set_taskbar_identity(window) -> None:
+    """Propiedades de la ventana para la barra de tareas: AppUserModelID propio e ícono de relanzamiento.
+
+    Sin esto Windows usa el ícono del ejecutable (pythonw) para el botón. Si algo falla queda el comportamiento
+    por defecto. Solo se escriben propiedades de NUESTRA ventana (no se envía nada a otras).
+    """
+    if sys.platform != "win32":
+        return
+    try:
+        import ctypes
+        from ctypes import wintypes
+
+        class GUID(ctypes.Structure):
+            _fields_ = [("a", wintypes.DWORD), ("b", wintypes.WORD), ("c", wintypes.WORD), ("d", ctypes.c_ubyte * 8)]
+
+        class KEY(ctypes.Structure):
+            _fields_ = [("g", GUID), ("pid", wintypes.DWORD)]
+
+        class PV(ctypes.Structure):
+            _fields_ = [("vt", ctypes.c_ushort), ("pad", ctypes.c_ubyte * 6), ("p", ctypes.c_void_p), ("q", ctypes.c_void_p)]
+
+        def guid(a, b, c, *d):
+            return GUID(a, b, c, (ctypes.c_ubyte * 8)(*d))
+
+        iid = guid(0x886D8EEB, 0x8CF2, 0x4446, 0x8D, 0x02, 0xCD, 0xBA, 0x1D, 0xBD, 0xCF, 0x99)   # IPropertyStore
+        fmt = guid(0x9F4C2855, 0x9F79, 0x4B39, 0xA8, 0xD0, 0xE1, 0xD4, 0x2D, 0xE1, 0xD5, 0xF3)   # AppUserModel
+        hwnd = int(window.native.Handle.ToInt64())
+        store = ctypes.c_void_p()
+        shell32, ole32 = ctypes.windll.shell32, ctypes.windll.ole32
+        ole32.CoTaskMemAlloc.restype = ctypes.c_void_p
+        ole32.CoTaskMemAlloc.argtypes = [ctypes.c_size_t]
+        ole32.CoTaskMemFree.argtypes = [ctypes.c_void_p]
+        shell32.SHGetPropertyStoreForWindow.argtypes = [ctypes.c_void_p, ctypes.POINTER(GUID), ctypes.POINTER(ctypes.c_void_p)]
+        if shell32.SHGetPropertyStoreForWindow(hwnd, ctypes.byref(iid), ctypes.byref(store)) != 0:
+            return
+        vtbl = ctypes.cast(store, ctypes.POINTER(ctypes.POINTER(ctypes.c_void_p)))[0]
+        set_value = ctypes.WINFUNCTYPE(ctypes.c_long, ctypes.c_void_p, ctypes.POINTER(KEY), ctypes.POINTER(PV))(vtbl[6])
+        commit = ctypes.WINFUNCTYPE(ctypes.c_long, ctypes.c_void_p)(vtbl[7])
+        release = ctypes.WINFUNCTYPE(ctypes.c_ulong, ctypes.c_void_p)(vtbl[2])
+        exe = Path(sys.executable)
+        pyw = exe.with_name("pythonw.exe") if exe.with_name("pythonw.exe").is_file() else exe
+        props = {
+            2: f'"{pyw}" -m orqobs',          # RelaunchCommand
+            3: f"{ICON},0",                  # RelaunchIconResource
+            4: "Obs.Orq",                    # RelaunchDisplayNameResource
+            5: APP_ID,                       # ID
+        }
+        if not ICON.is_file():
+            props.pop(3)
+            props.pop(2)
+            props.pop(4)
+        for pid, text in props.items():
+            raw = (text + chr(0)).encode("utf-16-le")
+            buf = ole32.CoTaskMemAlloc(len(raw))
+            if not buf:
+                continue
+            ctypes.memmove(buf, raw, len(raw))
+            pv = PV()
+            pv.vt = 31                      # VT_LPWSTR
+            pv.p = buf
+            set_value(store, ctypes.byref(KEY(fmt, pid)), ctypes.byref(pv))
+            ole32.CoTaskMemFree(buf)
+        commit(store)
+        release(store)
     except Exception:
         pass
