@@ -32,6 +32,9 @@ python -m orqobs --config RUTA --home RUTA
 python -m pytest
 ```
 
+Acceso directo con icono en el Escritorio: `powershell -ExecutionPolicy Bypass -File tools\crear_acceso_directo.ps1`
+(el icono es `assets/orqobs.ico`; se regenera con `tools/make_icon.py`, que necesita Pillow solo para eso).
+
 Teclas: `q` salir, `r` refrescar, `c` mostrar/ocultar cerradas, `p` modo privacidad, `enter` traer al frente la
 ventana de la sesión seleccionada.
 
