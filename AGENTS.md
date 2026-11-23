@@ -4,8 +4,8 @@ Las reglas de este repo están en `CLAUDE.md` y valen igual para Codex: **leelo 
 
 1. Solo lectura sobre `~/.claude` y `~/.codex`; nunca abrir `*.key`, `auth.json`, `*.sqlite*` ni archivos de
    bloqueo.
-2. La app no interrumpe sesiones: la única acción permitida es traer al frente una ventana cuando el usuario aprieta
-   Enter.
+2. La app no interrumpe sesiones: la única acción permitida es traer al frente una ventana cuando el usuario lo pide
+   (Enter o clic sobre la fila/tarjeta).
 3. Sin datos reales en el repo (fixtures inventadas, sin rutas con nombres de usuario, hosts, IPs ni empresas). Para
    verificar contra sesiones reales: `python -m orqobs --once --no-text`.
 4. Commits locales con el hook `.githooks/pre-commit` pasando; nunca un remoto ni push.

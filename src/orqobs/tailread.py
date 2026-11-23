@@ -2,7 +2,11 @@
 from __future__ import annotations
 
 import json
+import re
 from typing import Any, Callable
+
+# Líneas con identificadores de cuenta: se descartan antes de json.loads (nunca se materializan)
+_SKIP = re.compile(rb'"type"\s*:\s*"session-owner"')
 
 START_WINDOW = 256 * 1024
 MAX_WINDOW = 4 * 1024 * 1024
@@ -31,7 +35,7 @@ def parse_lines(data: bytes, drop_first: bool) -> list[dict[str, Any]]:
     out: list[dict[str, Any]] = []
     for raw in lines:
         raw = raw.strip()
-        if not raw:
+        if not raw or _SKIP.search(raw):
             continue
         try:
             obj = json.loads(raw)

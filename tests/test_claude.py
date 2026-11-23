@@ -198,7 +198,7 @@ def test_timestamps_ms_and_s():
 
 def test_since_fallbacks(home):
     home.registry(1, "a", statusUpdatedAt=None, updatedAt=NOW_S - 100)
-    assert abs((datetime.now() - one(home).since).total_seconds() - 100) < 5
+    assert one(home).since == datetime.fromtimestamp(NOW_S - 100)
     p = home.registry(1, "a")
     d = json.loads(p.read_text())
     d.pop("statusUpdatedAt")
@@ -267,3 +267,23 @@ def test_read_only_modes(home, monkeypatch):
     monkeypatch.setattr(builtins, "open", spy)
     ClaudeAdapter(home.root).sessions()
     assert modes and all(set(m) <= set("rb") for m in modes)
+
+
+# A02: identidad del proceso (procStart en FILETIME, o startedAt con tolerancia)
+def test_identity_filetime_matches(home, monkeypatch):
+    from types import SimpleNamespace
+    created = NOW_S - 3600
+    ft = int((created + 11644473600) * 10_000_000)
+    home.registry(1, "a", procStart=str(ft))
+    monkeypatch.setattr("orqobs.adapters.claude.psutil.Process", lambda pid: SimpleNamespace(create_time=lambda: created + 1))
+    assert one(home).state == "esperándote"
+    monkeypatch.setattr("orqobs.adapters.claude.psutil.Process", lambda pid: SimpleNamespace(create_time=lambda: created + 600))
+    s = one(home)
+    assert s.state == "cerrada" and s.pid is None
+
+
+def test_identity_startedat_tolerance(home, monkeypatch):
+    from types import SimpleNamespace
+    home.registry(1, "a", startedAt=NOW_S * 1000)
+    monkeypatch.setattr("orqobs.adapters.claude.psutil.Process", lambda pid: SimpleNamespace(create_time=lambda: NOW_S - 5))
+    assert one(home).state == "esperándote"

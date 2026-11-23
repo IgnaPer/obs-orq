@@ -259,6 +259,7 @@ def test_large_rollout_reads_tail_only(cx):
             f.write(filler)
         f.write(json.dumps(msg("user", "input_text", "Pedido nuevo")) + "\n")
         f.write(json.dumps(rec("turn_context", {"cwd": r"C:\demo\otro"})) + "\n")
+        f.write(json.dumps(ev("task_complete", completed_at=now_ms())) + "\n")
     assert p.stat().st_size >= 5 * 1024 * 1024
     before = tailread.bytes_read
     s = one(cx)

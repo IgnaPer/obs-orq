@@ -8,6 +8,7 @@ from __future__ import annotations
 import glob
 import os
 import re
+import time
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -24,6 +25,9 @@ from .claude import (S_CLOSED, S_IDLE, S_SHELL, S_WAITING, S_WORKING, TARGET_LEN
 TOOL = "codex"
 PROMPT_LEN = 80
 BUSY_MTIME_SECONDS = 30
+UUID_RE = re.compile(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
+NEG_CACHE_SECONDS = 60
+TURN_EVENTS = ("task_started", "task_complete", "turn_aborted")
 ROLLOUT_RE = re.compile(r"^rollout-\d{4}-\d\d-\d\dT\d\d-\d\d-\d\d-(?P<id>.+)\.jsonl$")
 
 
@@ -49,7 +53,14 @@ class RolloutInfo:
     responded: bool = False
 
 
-def _prompt_from(payload: dict[str, Any]) -> str | None:
+def _payload(rec: Any) -> dict[str, Any]:
+    p = rec.get("payload") if isinstance(rec, dict) else None
+    return p if isinstance(p, dict) else {}
+
+
+def _prompt_from(payload: Any) -> str | None:
+    if not isinstance(payload, dict):
+        return None
     if payload.get("type") != "message" or payload.get("role") != "user":
         return None
     content = payload.get("content")
@@ -113,9 +124,10 @@ class CodexAdapter:
         self.codex_dir = root / ".codex"
         self.config = config or Config()
         self.now = now
-        self._paths: dict[str, str | None] = {}              # id -> rollout (cache, una búsqueda por id)
+        self._paths: dict[str, tuple[str | None, float]] = {}  # id -> (rollout, cuándo se buscó)
         self._cache: dict[str, tuple[int, int, RolloutInfo]] = {}
         self._assoc: dict[str, int] = {}                     # id -> pid (exacto) ya resuelto
+        self._open_map: dict[str, int] | None = None         # ruta -> pid, una vez por refresco
 
     # -- índice ------------------------------------------------------------
     def _index(self) -> dict[str, dict[str, Any]]:
@@ -152,17 +164,19 @@ class CodexAdapter:
 
     def _locate(self, sid: str, recent: dict[str, str]) -> str | None:
         if sid in recent:
-            self._paths[sid] = recent[sid]
+            self._paths[sid] = (recent[sid], time.monotonic())
             return recent[sid]
-        if sid in self._paths:
-            return self._paths[sid]
+        cached = self._paths.get(sid)
+        if cached and (cached[0] or time.monotonic() - cached[1] < NEG_CACHE_SECONDS):
+            return cached[0]
         path = None
         if sid and not re.search(r"[\\/*?\[\]]", sid):
             pat = os.path.join(glob.escape(str(self.codex_dir / "sessions")), "**",
                                f"rollout-*-{glob.escape(sid)}.jsonl")
             hits = glob.glob(pat, recursive=True)
             path = hits[0] if hits else None
-        self._paths[sid] = path  # también el resultado negativo: una sola búsqueda por id
+        # una sola búsqueda recursiva por id; si no apareció, se reintenta recién tras NEG_CACHE_SECONDS
+        self._paths[sid] = (path, time.monotonic())
         return path
 
     def _rollout_info(self, path: str) -> tuple[RolloutInfo, float] | None:
@@ -174,10 +188,11 @@ class CodexAdapter:
         if c and (c[0], c[1]) == (st.st_size, st.st_mtime_ns):
             return c[2], st.st_mtime
         try:
+            # se amplía la ventana hasta ver un evento de turno (y el contexto con el cwd)
             recs = tailread.read_records(
                 path, st.st_size,
-                lambda r: any(x.get("type") == "turn_context" for x in r)
-                and any(_prompt_from(x.get("payload") or {}) for x in r if x.get("type") == "response_item"),
+                lambda r: any(x.get("type") == "event_msg" and _payload(x).get("type") in TURN_EVENTS for x in r)
+                and any(x.get("type") == "turn_context" for x in r),
             )
         except OSError:
             return None
@@ -193,29 +208,38 @@ class CodexAdapter:
             try:
                 info = p.info
                 name = (info.get("name") or "").lower()
-                cmd = info.get("cmdline") or []
+                args = [str(a) for a in (info.get("cmdline") or [])]
                 if name.startswith("codex") or (
-                        name in ("node", "node.exe") and any("codex" in str(a).lower() for a in cmd)):
-                    out.append({"pid": info.get("pid"), "ppid": info.get("ppid"),
-                                "cmd": " ".join(str(a) for a in cmd), "proc": p})
+                        name in ("node", "node.exe") and any("codex" in a.lower() for a in args)):
+                    out.append({"pid": info.get("pid"), "ppid": info.get("ppid"), "args": args,
+                                "cmd": " ".join(args), "proc": p,
+                                # los app-server quedan vivos tras cerrar la sesión: no son una sesión interactiva
+                                "server": "app-server" in args})
             except Exception:
                 continue
         return out
 
-    @staticmethod
-    def _has_open(proc: Any, rollout: str) -> bool:
-        try:
-            target = os.path.normcase(os.path.abspath(rollout))
-            return any(os.path.normcase(os.path.abspath(f.path)) == target for f in proc.open_files())
-        except Exception:
-            return False  # AccessDenied y similares son normales
+    def _open_paths(self, procs: list[dict[str, Any]]) -> dict[str, int]:
+        """ruta normalizada -> pid; open_files se consulta una sola vez por proceso y por refresco."""
+        if self._open_map is None:
+            m: dict[str, int] = {}
+            for p in procs:
+                try:
+                    for f in p["proc"].open_files():
+                        m.setdefault(os.path.normcase(os.path.abspath(f.path)), p["pid"])
+                except Exception:
+                    continue  # AccessDenied y similares son normales
+            self._open_map = m
+        return self._open_map
 
     # -- API ---------------------------------------------------------------
     def sessions(self) -> list[SessionInfo]:
         now = self.now()
+        self._open_map = None
         cutoff = now - timedelta(hours=self.config.codex_window_hours)
         index = self._index()
         recent = self._recent_rollouts()
+        procs = self._codex_processes()
         cands: dict[str, str] = {}
         for sid, rec in index.items():
             upd = parse_iso(rec.get("updated_at"))
@@ -230,47 +254,69 @@ class CodexAdapter:
                         cands[sid] = path
                 except OSError:
                     pass
+        # sesiones asociadas de forma exacta a un proceso vivo (p. ej. `codex resume` de una sesión antigua)
+        for p in procs:
+            for sid in set(UUID_RE.findall(p["cmd"])):
+                if sid not in cands:
+                    path = self._locate(sid, recent)
+                    if path:
+                        cands[sid] = path
         if not cands:
             return []
 
-        procs = self._codex_processes()
         pids = {p["pid"] for p in procs}
-        roots = [p for p in procs if p["ppid"] not in pids]
         self._assoc = {s: pid for s, pid in self._assoc.items() if pid in pids}
+        loaded: dict[str, tuple[RolloutInfo, datetime]] = {}
+        for sid, path in cands.items():
+            try:
+                res = self._rollout_info(path)
+            except Exception:
+                res = None  # un rollout roto no oculta a los demás
+            if res is not None:
+                loaded[sid] = (res[0], datetime.fromtimestamp(res[1]))
+
+        # 1ª pasada: asociación exacta (línea de comandos o archivos abiertos)
+        exact: dict[str, int] = {}
+        for sid in loaded:
+            pid = self._exact(sid, cands[sid], procs)
+            if pid is not None:
+                exact[sid] = pid
+        # 2ª pasada: aproximada, solo con procesos interactivos raíz que no sean ya de otra sesión
+        taken = set(exact.values())
+        interactive = [p for p in procs if not p["server"]]
+        ipids = {p["pid"] for p in interactive}
+        roots = [p for p in interactive if p["ppid"] not in ipids and p["pid"] not in taken]
 
         out: list[SessionInfo] = []
-        for sid, path in cands.items():
-            res = self._rollout_info(path)
-            if res is None:
+        for sid, (info, mdt) in loaded.items():
+            if sid in exact:
+                alive, pid, via = True, exact[sid], ""
+            elif interactive and (now - mdt).total_seconds() / 60.0 < self.config.codex_live_minutes:
+                alive, pid, via = True, (roots[0]["pid"] if len(roots) == 1 else None), "aprox"
+            else:
+                alive, pid, via = False, None, ""
+            try:
+                out.append(self._build(sid, index.get(sid, {}), info, mdt, now, alive, pid, via))
+            except Exception:
                 continue
-            info, mtime = res
-            mdt = datetime.fromtimestamp(mtime)
-            out.append(self._build(sid, index.get(sid, {}), path, info, mdt, now, procs, roots))
         return out
 
-    def _associate(self, sid: str, path: str, mdt: datetime, now: datetime,
-                   procs: list[dict[str, Any]], roots: list[dict[str, Any]]) -> tuple[bool, int | None, str]:
-        """(viva, pid, via) siguiendo el orden del brief."""
+    def _exact(self, sid: str, path: str, procs: list[dict[str, Any]]) -> int | None:
         if not procs:
-            return False, None, ""
+            return None
         if sid in self._assoc:
-            return True, self._assoc[sid], ""
+            return self._assoc[sid]
         for p in procs:
             if sid and sid in p["cmd"]:
                 self._assoc[sid] = p["pid"]
-                return True, p["pid"], ""
-        for p in procs:
-            if self._has_open(p["proc"], path):
-                self._assoc[sid] = p["pid"]
-                return True, p["pid"], ""
-        if (now - mdt).total_seconds() / 60.0 < self.config.codex_live_minutes:
-            pid = roots[0]["pid"] if len(roots) == 1 else None
-            return True, pid, "aprox"
-        return False, None, ""
+                return p["pid"]
+        pid = self._open_paths(procs).get(os.path.normcase(os.path.abspath(path)))
+        if pid is not None:
+            self._assoc[sid] = pid
+        return pid
 
-    def _build(self, sid: str, idx: dict[str, Any], path: str, info: RolloutInfo, mdt: datetime,
-               now: datetime, procs: list[dict[str, Any]], roots: list[dict[str, Any]]) -> SessionInfo:
-        alive, pid, via = self._associate(sid, path, mdt, now, procs, roots)
+    def _build(self, sid: str, idx: dict[str, Any], info: RolloutInfo, mdt: datetime, now: datetime,
+               alive: bool, pid: int | None, via: str) -> SessionInfo:
         working = info.task_open or (now - mdt).total_seconds() < BUSY_MTIME_SECONDS
         if not alive:
             state = S_CLOSED
@@ -290,12 +336,12 @@ class CodexAdapter:
         action, target = info.action_name, info.action_target
         if state in (S_WAITING, S_IDLE) and info.responded:
             action, target = "respondió", ""
-        title = idx.get("thread_name") if isinstance(idx.get("thread_name"), str) and idx.get("thread_name") \
-            else info.last_prompt
+        tn = idx.get("thread_name")
+        title = tn if isinstance(tn, str) and tn else info.last_prompt
         cwd = info.cwd
         red = self.config.redact
         return SessionInfo(
             tool=TOOL, session_id=sid, pid=pid, title=red(title or ""), alias=self.config.alias_for(cwd),
             cwd=cwd, state=state, raw_status="", since=since, last_prompt=red(info.last_prompt),
-            action_name=action, action_target=red(target), via=via,
+            action_name=red(action), action_target=red(target), via=via,
         )

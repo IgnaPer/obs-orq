@@ -69,7 +69,11 @@ def load_config(path: str | Path | None = None) -> Config:
     try:
         with open(p, "rb") as f:
             data = tomllib.load(f)
-    except (OSError, tomllib.TOMLDecodeError):
+    except FileNotFoundError:
+        return Config()
+    except (OSError, ValueError) as e:  # TOMLDecodeError y UnicodeDecodeError son ValueError
+        print(f"aviso: no pude leer la configuración ({type(e).__name__}); uso los valores por defecto",
+              file=sys.stderr)
         return Config()
     cfg = Config()
     try:

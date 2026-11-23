@@ -221,7 +221,7 @@ def _session(tool, pid, state="esperándote"):
 
 
 def test_row_key_and_cursor():
-    assert row_key(_session("claude", 5)) == "claude:5"
+    assert row_key(_session("claude", 5)) == "claude:5:id5"
     assert pick_cursor(["a", "b", "c"], 1, ["c", "b", "a"]) == 1
     assert pick_cursor(["a", "b", "c"], 2, ["c", "b", "a"]) == 0   # misma sesión, otro lugar
     assert pick_cursor(["a", "b", "c"], 1, ["a", "c"]) == 1       # desapareció: fila más cercana

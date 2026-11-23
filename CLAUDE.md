@@ -9,7 +9,7 @@ El repo está pensado para publicarse: el código es genérico y todo lo persona
    borrar ni bloquear archivos ahí. **No leer** `*.key`, `auth.json` ni nada que parezca credencial.
 2. **No interrumpir sesiones:** nada de mensajes, sockets (`messagingSocketPath`), stdin, señales ni hooks que
    bloqueen. La app observa; la **única** acción permitida es traer al frente la ventana de una sesión cuando el
-   usuario aprieta Enter, sin escribirle, sin enviarle teclas ni entrada (ver `docs/BRIEF_F1b_foco.md`).
+   usuario lo pide (Enter o clic sobre la fila/tarjeta), sin escribirle, sin enviarle teclas ni entrada (ver `docs/BRIEF_F1b_foco.md`).
 3. **Sin datos reales en el repo:** fixtures inventadas; sin rutas absolutas con nombres de usuario, hosts, IPs
    privadas, nombres de empresas ni contenido copiado de transcripts reales. Para verificar contra sesiones reales
    usar `--once --no-text` y no copiar a archivos del repo ninguna salida que tenga texto de sesiones.

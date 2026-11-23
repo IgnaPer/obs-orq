@@ -32,7 +32,7 @@ EMAIL = re.compile(r"[\w.+-]+@([\w-]+(?:\.[\w-]+)+)")
 EMAIL_OK_DOMAINS = {"example.com", "example.org"}
 EMAIL_OK_LOCAL = ("noreply", "no-reply")
 USER_PATHS = [
-    re.compile(r"[A-Za-z]:\+Us" + r"ers\+([^\/\s<>\"'`*]+)"),
+    re.compile(r"[A-Za-z]:[\\/]+Us" + r"ers[\\/]+([^\\/\s<>\"'`*]+)"),
     re.compile(r"/ho" + r"me/([^/\s<>\"'`*]+)"),
 ]
 USER_OK = {"<usuario>", "usuario", "demo"}

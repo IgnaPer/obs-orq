@@ -46,6 +46,31 @@ def to_datetime(value: Any) -> datetime | None:
         return None
 
 
+def _epoch_seconds(value: Any) -> float | None:
+    """Número o str numérico -> segundos epoch (FILETIME de 100 ns, ms o s según la magnitud)."""
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, str) and value.strip().isdigit():
+        value = int(value.strip())
+    if not isinstance(value, (int, float)) or value <= 0:
+        return None
+    v = float(value)
+    if v > 1e16:
+        v = v / 1e7 - 11644473600.0   # FILETIME
+    elif v > 1e12:
+        v /= 1000.0
+    return v
+
+
+def _expected_start(reg: dict[str, Any]) -> tuple[float | None, float]:
+    """Inicio esperado del proceso: procStart (exacto, ±5 s) o startedAt (puede diferir unos segundos, ±15 s)."""
+    v = _epoch_seconds(reg.get("procStart"))
+    if v is not None:
+        return v, 5.0
+    v = _epoch_seconds(reg.get("startedAt"))
+    return (v, 15.0) if v is not None else (None, 0.0)
+
+
 def one_line(text: str, limit: int) -> str:
     s = re.sub(r"\s+", " ", text).strip()
     return s if len(s) <= limit else s[: limit - 1].rstrip() + "…"
@@ -65,6 +90,15 @@ def user_text(message: Any) -> str | None:
     return None
 
 
+def url_host(val: str) -> str:
+    """Solo el host: sin credenciales, puerto ni ruta."""
+    try:
+        host = urlparse(val).hostname or urlparse("//" + val).hostname
+    except ValueError:
+        host = None
+    return host or ""
+
+
 def action_target(inp: Any) -> str:
     if not isinstance(inp, dict):
         return ""
@@ -76,7 +110,7 @@ def action_target(inp: Any) -> str:
             parts = [p for p in re.split(r"[\\/]+", val) if p]
             return "/".join(parts[-2:])
         if key == "url":
-            return urlparse(val).netloc or one_line(val, TARGET_LEN)
+            return url_host(val)
         return one_line(val, TARGET_LEN)
     return ""
 
@@ -176,7 +210,13 @@ class ClaudeAdapter:
         hits = glob.glob(pattern)
         if not hits:
             return None
-        return max(hits, key=lambda p: os.path.getmtime(p))
+        def mtime(p: str) -> float:
+            try:
+                return os.path.getmtime(p)
+            except OSError:  # desapareció entre el listado y el stat
+                return -1.0
+
+        return max(hits, key=mtime)
 
     def _transcript_info(self, path: str) -> tuple[TranscriptInfo, float] | None:
         try:
@@ -201,7 +241,10 @@ class ClaudeAdapter:
             reg = self._read_registry(f)
             if reg is None:
                 continue
-            out.append(self._build(reg, f))
+            try:
+                out.append(self._build(reg, f))
+            except Exception:
+                continue  # un registro o transcript problemático no oculta a las demás sesiones
         return out
 
     def _build(self, reg: dict[str, Any], f: Path) -> SessionInfo:
@@ -213,22 +256,21 @@ class ClaudeAdapter:
         name = reg.get("name") if isinstance(reg.get("name"), str) else ""
         raw = reg.get("status") if isinstance(reg.get("status"), str) else ""
 
-        tpath = self._find_transcript(sid)
         tinfo, tmtime = TranscriptInfo(), None
-        if tpath:
-            res = self._transcript_info(tpath)
+        try:
+            tpath = self._find_transcript(sid)
+            res = self._transcript_info(tpath) if tpath else None
             if res:
                 tinfo, tmtime = res
+        except Exception:
+            pass  # sin transcript legible: la sesión se muestra igual, con lo que dice el registro
 
         since = (to_datetime(reg.get("statusUpdatedAt")) or to_datetime(reg.get("updatedAt"))
                  or (datetime.fromtimestamp(tmtime) if tmtime else None))
 
-        alive = False
-        if pid is not None:
-            try:
-                alive = psutil.pid_exists(pid)
-            except Exception:
-                alive = False
+        alive = pid is not None and self._same_process(pid, reg)
+        if not alive:
+            pid = None  # sin pid utilizable para el foco
         state = self._state(raw, alive, since)
 
         if reg.get("nameSource") == "user":
@@ -246,8 +288,27 @@ class ClaudeAdapter:
             title=red(title), alias=self.config.alias_for(cwd), cwd=cwd,
             state=state, raw_status=raw, since=since,
             last_prompt=red(tinfo.last_prompt),
-            action_name=action_name, action_target=red(target),
+            action_name=red(action_name), action_target=red(target),
         )
+
+    @staticmethod
+    def _same_process(pid: int, reg: dict[str, Any]) -> bool:
+        """pid vivo y, si el registro permite comprobarlo, que sea el mismo proceso (create_time)."""
+        try:
+            if not psutil.pid_exists(pid):
+                return False
+        except Exception:
+            return False
+        expected, tol = _expected_start(reg)
+        if expected is None:
+            return True
+        try:
+            created = psutil.Process(pid).create_time()
+        except psutil.NoSuchProcess:
+            return False
+        except Exception:
+            return True  # no se puede comprobar (p. ej. acceso denegado): alcanza con pid_exists
+        return abs(created - expected) <= tol
 
     def _state(self, raw: str, alive: bool, since: datetime | None) -> str:
         if not alive:

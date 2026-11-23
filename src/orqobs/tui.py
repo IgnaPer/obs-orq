@@ -19,7 +19,7 @@ COLUMNS = ("Herramienta", "Sesión", "Estado", "Hace", "Pedido", "Ahora")
 
 
 def row_key(s: SessionInfo) -> str:
-    return f"{s.tool}:{s.pid if s.pid is not None else s.session_id}"
+    return f"{s.tool}:{s.pid if s.pid is not None else ''}:{s.session_id}"
 
 
 def pick_cursor(old_keys: list[str], old_row: int, new_keys: list[str]) -> int:
@@ -100,7 +100,12 @@ class OrqobsApp(App):
         table = self.query_one(DataTable)
         old_keys, old_row = self._keys, table.cursor_row
         table.clear()
-        self._keys = [row_key(s) for s in shown]
+        self._keys = []
+        for s in shown:
+            key = row_key(s)
+            while key in self._keys:  # defensa: nunca claves duplicadas (DuplicateKey tumba la TUI)
+                key += "'"
+            self._keys.append(key)
         self._by_key = dict(zip(self._keys, shown))
         for key, s in zip(self._keys, shown):
             table.add_row(
