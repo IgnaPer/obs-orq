@@ -1,0 +1,64 @@
+from __future__ import annotations
+
+import argparse
+import sys
+from datetime import datetime
+from pathlib import Path
+
+from .adapters.claude import ClaudeAdapter
+from .config import load_config
+from .view import action_text, ago, footer, session_label, visible
+
+
+def build_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(prog="orqobs", description="Monitor de solo lectura de sesiones locales de IA")
+    p.add_argument("--once", action="store_true", help="imprime la tabla en texto y sale")
+    p.add_argument("--no-text", action="store_true",
+                   help="con --once: omite título, alias, cwd, pedido y objetivo")
+    p.add_argument("--config", metavar="RUTA", help="archivo de configuración alternativo")
+    p.add_argument("--home", metavar="RUTA", help="raíz alternativa en lugar de ~")
+    return p
+
+
+def format_table(rows: list[list[str]]) -> str:
+    widths = [max(len(r[i]) for r in rows) for i in range(len(rows[0]))]
+    return "\n".join("  ".join(c.ljust(w) for c, w in zip(r, widths)).rstrip() for r in rows)
+
+
+def once(adapter: ClaudeAdapter, show_closed: bool, privacy: bool, no_text: bool, out=None) -> int:
+    out = out or sys.stdout
+    now = datetime.now()
+    sessions = adapter.sessions()
+    shown = visible(sessions, show_closed)
+    if no_text:
+        rows = [["Herramienta", "Id", "Estado", "Hace", "Acción"]]
+        for s in shown:
+            rows.append([s.tool, s.session_id[:8], s.state, ago(s.since, now), s.action_name])
+    else:
+        rows = [["Herramienta", "Sesión", "Estado", "Hace", "Pedido", "Ahora"]]
+        for s in shown:
+            rows.append([s.tool, session_label(s), s.state, ago(s.since, now),
+                         "" if privacy else s.last_prompt, "" if privacy else action_text(s)])
+    print(format_table(rows), file=out)
+    print(footer(shown, now), file=out)
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8")
+        except (AttributeError, ValueError):
+            pass
+    args = build_parser().parse_args(argv)
+    cfg = load_config(args.config)
+    adapter = ClaudeAdapter(args.home, cfg)
+    if args.once:
+        return once(adapter, cfg.show_closed, cfg.privacy_mode, args.no_text)
+    from .tui import run_tui
+    run_tui([adapter], cfg)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
