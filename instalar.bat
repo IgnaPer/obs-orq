@@ -4,13 +4,14 @@ cd /d "%~dp0"
 echo Obs.Orq (Observabilidad en orquestacion de IA) - instalacion
 
 set "PY="
-py -3 --version >nul 2>&1 && set "PY=py -3"
-if not defined PY python --version >nul 2>&1 && set "PY=python"
+set "OLDV="
+call :probar "py -3"
+if not defined PY call :probar "python"
 if not defined PY goto :nopython
 
 if not exist ".venv\Scripts\python.exe" (
     echo Creando entorno virtual...
-    %PY% -m venv ".venv"
+    call %PY% -m venv ".venv"
     if errorlevel 1 goto :fail
 )
 if not exist ".venv\.orqobs-installed" (
@@ -28,15 +29,29 @@ echo.
 echo Listo. Abri "Obs.Orq" desde el Escritorio.
 exit /b 0
 
+:probar
+rem Si el interprete %~1 es 3.11 o superior lo elige (PY); si es mas viejo, guarda su version (OLDV).
+call %~1 -c "import sys; sys.exit(sys.version_info < (3, 11))" >nul 2>&1
+if not errorlevel 1 (
+    set "PY=%~1"
+    exit /b 0
+)
+for /f "delims=" %%v in ('call %~1 -c "import sys; print(sys.version.split()[0])" 2^>nul') do set "OLDV=%%v"
+exit /b 0
+
 :nopython
-echo No encontre Python 3.11 o superior.
+if defined OLDV (
+    echo Encontre Python %OLDV%, se necesita 3.11 o superior.
+) else (
+    echo No encontre Python 3.11 o superior.
+)
 where winget >nul 2>&1
 if errorlevel 1 (
-    echo Instalalo desde https://www.python.org/downloads/ y volve a ejecutar este archivo.
+    echo Instala Python 3.11 o superior desde https://www.python.org/downloads/ y volve a ejecutar este archivo.
     exit /b 1
 )
 echo Instalando Python con winget...
-winget install -e --id Python.Python.3.12
+winget install -e --id Python.Python.3.12 --scope user --accept-package-agreements --accept-source-agreements
 echo Cuando termine, cerra esta ventana y volve a ejecutar instalar.bat.
 exit /b 1
 
