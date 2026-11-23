@@ -16,6 +16,8 @@ class Config:
     idle_after_minutes: float = 30.0
     show_closed: bool = False
     privacy_mode: bool = False
+    codex_window_hours: float = 24.0
+    codex_live_minutes: float = 120.0
     aliases: dict[str, str] = field(default_factory=dict)
     redact_patterns: list[str] = field(default_factory=lambda: list(DEFAULT_REDACT))
 
@@ -73,6 +75,8 @@ def load_config(path: str | Path | None = None) -> Config:
     try:
         cfg.refresh_seconds = float(data.get("refresh_seconds", cfg.refresh_seconds))
         cfg.idle_after_minutes = float(data.get("idle_after_minutes", cfg.idle_after_minutes))
+        cfg.codex_window_hours = float(data.get("codex_window_hours", cfg.codex_window_hours))
+        cfg.codex_live_minutes = float(data.get("codex_live_minutes", cfg.codex_live_minutes))
     except (TypeError, ValueError):
         pass
     cfg.show_closed = bool(data.get("show_closed", cfg.show_closed))

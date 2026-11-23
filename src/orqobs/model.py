@@ -18,3 +18,4 @@ class SessionInfo:
     last_prompt: str = ""
     action_name: str = ""
     action_target: str = ""
+    via: str = ""            # cómo se asoció el proceso: "" (exacto) o "aprox"

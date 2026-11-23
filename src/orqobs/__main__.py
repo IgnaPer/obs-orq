@@ -6,6 +6,7 @@ from datetime import datetime
 from pathlib import Path
 
 from .adapters.claude import ClaudeAdapter
+from .adapters.codex import CodexAdapter
 from .config import load_config
 from .view import action_text, ago, footer, session_label, visible
 
@@ -66,7 +67,7 @@ def main(argv: list[str] | None = None) -> int:
             pass
     args = build_parser().parse_args(argv)
     cfg = load_config(args.config)
-    adapters = [ClaudeAdapter(args.home, cfg)]
+    adapters = [ClaudeAdapter(args.home, cfg), CodexAdapter(args.home, cfg)]
     if args.once:
         return once(CombinedAdapter(adapters), cfg.show_closed, cfg.privacy_mode, args.no_text)
     from .tui import run_tui

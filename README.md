@@ -1,10 +1,12 @@
 # Orquestador de Observabilidad
 
 Monitor de terminal (Textual), **solo lectura**, que muestra qué sesiones locales de IA están vivas y qué está
-haciendo cada una. Fase actual: Claude Code (F1). Codex queda para F2.
+haciendo cada una. Soporta Claude Code y Codex.
 
 ## Qué lee y qué no
 
+- Codex: lee solo `~/.codex/session_index.jsonl` y los `rollout-*.jsonl` de `~/.codex/sessions/` (cola del archivo).
+  Nunca abre `auth.json`, `*.sqlite*`, `thread-writer-locks`, `config.toml` ni otros archivos de credenciales.
 - Lee `~/.claude/sessions/<pid>.json` (registro de procesos vivos) y la cola de
   `~/.claude/projects/*/<sessionId>.jsonl` (transcripts).
 - Todo se abre en modo lectura; nunca escribe, renombra, borra ni bloquea archivos de `~/.claude` ni `~/.codex`.
