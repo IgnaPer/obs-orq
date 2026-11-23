@@ -261,3 +261,43 @@ def test_prepare_process_is_noop_off_windows(monkeypatch):
 def test_sparkline_needs_history_in_js_source():
     js = (WEB / "app.js").read_text(encoding="utf-8")
     assert "pts.length < 3" in js
+
+
+# guarda de instancia única
+def test_singleton_mutex_blocks_second_instance_and_releases():
+    import sys
+    import uuid
+    from orqobs import singleton
+    if sys.platform != "win32":
+        assert singleton.acquire("x").handle is None
+        return
+    name = "Local" + chr(92) + f"ObsOrqTest.{uuid.uuid4().hex}"
+    first = singleton.acquire(name)
+    assert first is not None and first.handle
+    assert singleton.acquire(name) is None            # ya hay otra instancia
+    first.release()
+    again = singleton.acquire(name)                   # liberada: se puede volver a tomar
+    assert again is not None
+    again.release()
+
+
+def test_run_gui_second_instance_activates_existing_and_creates_no_window(monkeypatch):
+    calls = []
+    monkeypatch.setattr(gui.singleton, "acquire", lambda *a, **k: None)
+    monkeypatch.setattr(gui.singleton, "activate_existing", lambda app_id: calls.append(app_id) or True)
+    import sys
+    monkeypatch.setitem(sys.modules, "webview", None)   # si intentara importar/crear la ventana, fallaría
+    assert gui.run_gui([], Config()) is None
+    assert calls == [gui.APP_ID]
+
+
+def test_tui_and_once_do_not_use_the_guard(monkeypatch, tmp_path):
+    from orqobs.__main__ import main
+    monkeypatch.setattr(gui.singleton, "acquire", lambda *a, **k: (_ for _ in ()).throw(AssertionError("guard")))
+    assert main(["--once", "--no-text", "--home", str(tmp_path), "--config", str(tmp_path / "x.toml")]) == 0
+
+
+def test_css_narrow_layout_has_no_horizontal_scroll_rule():
+    css = (WEB / "app.css").read_text(encoding="utf-8")
+    block = css[css.index("max-width: 1360px"):css.index("max-width: 940px")]
+    assert "table { min-width: 0; }" in block and "width: 200px" in block

@@ -7,6 +7,7 @@ import json
 import sys
 from pathlib import Path
 
+from . import singleton
 from .bridge import Api
 from .config import Config, config_dir
 from .prefs import Prefs
@@ -93,6 +94,10 @@ def initial_geometry() -> tuple[int, int, int | None, int | None]:
 
 
 def run_gui(adapters: list, config: Config, config_path: str | None = None) -> None:
+    guard = singleton.acquire()           # una sola ventana: antes de tocar WebView2 o su carpeta de datos
+    if guard is None:
+        singleton.activate_existing(APP_ID)
+        return
     prepare_process()
     import webview
 
@@ -114,7 +119,6 @@ def run_gui(adapters: list, config: Config, config_path: str | None = None) -> N
     holder["window"] = window
 
     def shown() -> None:
-        _set_icon(window)
         _set_taskbar_identity(window)
 
     window.events.shown += shown
@@ -123,14 +127,29 @@ def run_gui(adapters: list, config: Config, config_path: str | None = None) -> N
     webview.start(icon=str(ICON) if ICON.is_file() else None)
 
 
-def _set_icon(window) -> None:
-    """Ícono de la ventana (Windows/WinForms). Si algo falla, queda el ícono por defecto."""
-    try:
-        if sys.platform == "win32" and ICON.is_file():
-            from System.Drawing import Icon  # type: ignore[import-not-found]
-            window.native.Icon = Icon(str(ICON))
-    except Exception:
-        pass
+def _own_window() -> int:
+    """HWND de la ventana de este proceso (se busca por pid y título; no se toca window.native desde otro hilo,
+    porque asignar propiedades WinForms desde el hilo del evento 'shown' puede bloquear la UI)."""
+    import ctypes
+    from ctypes import wintypes
+    import os
+    u = ctypes.windll.user32
+    found: list[int] = []
+
+    @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    def cb(hwnd, _lparam):
+        pid = wintypes.DWORD(0)
+        u.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+        if pid.value == os.getpid() and u.IsWindowVisible(hwnd):
+            n = u.GetWindowTextLengthW(hwnd)
+            buf = ctypes.create_unicode_buffer(n + 1)
+            u.GetWindowTextW(hwnd, buf, n + 1)
+            if buf.value == "Obs.Orq":
+                found.append(hwnd)
+        return True
+
+    u.EnumWindows(cb, 0)
+    return found[0] if found else 0
 
 
 def _set_taskbar_identity(window) -> None:
@@ -159,7 +178,9 @@ def _set_taskbar_identity(window) -> None:
 
         iid = guid(0x886D8EEB, 0x8CF2, 0x4446, 0x8D, 0x02, 0xCD, 0xBA, 0x1D, 0xBD, 0xCF, 0x99)   # IPropertyStore
         fmt = guid(0x9F4C2855, 0x9F79, 0x4B39, 0xA8, 0xD0, 0xE1, 0xD4, 0x2D, 0xE1, 0xD5, 0xF3)   # AppUserModel
-        hwnd = int(window.native.Handle.ToInt64())
+        hwnd = _own_window()
+        if not hwnd:
+            return
         store = ctypes.c_void_p()
         shell32, ole32 = ctypes.windll.shell32, ctypes.windll.ole32
         ole32.CoTaskMemAlloc.restype = ctypes.c_void_p

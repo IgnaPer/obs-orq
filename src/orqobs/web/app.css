@@ -153,10 +153,12 @@ tr:hover .go, .go:focus-visible { color: var(--orange); border-color: var(--bord
 /* Pantallas medianas (p. ej. 1920x1080 al 150 %: ~1280 px lógicos): se mantiene el diseño horizontal, más compacto. */
 @media (max-width: 1360px) {
   .main { grid-template-columns: minmax(0, 1fr) 340px; }
-  table { min-width: 680px; }
-  col:nth-child(1) { width: 150px !important; } col:nth-child(2) { width: 30% !important; }
-  col:nth-child(3) { width: 24% !important; } col:nth-child(4) { width: 20% !important; }
-  col:nth-child(5) { width: 86px !important; } col:nth-child(6) { width: 62px !important; } col:nth-child(7) { width: 44px !important; }
+  /* a este ancho no hay scroll horizontal: Pedido y Ahora ceden primero, Sesión conserva ~200 px */
+  table { min-width: 0; }
+  td, thead th { padding-left: 8px; padding-right: 8px; }
+  col:nth-child(1) { width: 162px !important; } col:nth-child(2) { width: 200px !important; }
+  col:nth-child(3), col:nth-child(4) { width: auto !important; }
+  col:nth-child(5) { width: 74px !important; } col:nth-child(6) { width: 54px !important; } col:nth-child(7) { width: 40px !important; }
   .kpis { gap: 8px; }
   .kv { font-size: 22px; }
   .tl-row { grid-template-columns: 96px minmax(0, 1fr); }
