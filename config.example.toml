@@ -4,6 +4,7 @@ idle_after_minutes = 30
 show_closed = false
 codex_window_hours = 24   # Codex: sesiones con actividad dentro de esta ventana
 codex_live_minutes = 120 # Codex: si no se puede asociar el proceso, viva si el rollout cambió hace menos que esto
+wait_alert_minutes = 5   # dashboard: una espera mayor a esto se marca en naranja
 privacy_mode = false   # oculta Pedido y Ahora (para compartir pantalla)
 
 [aliases]              # prefijo de cwd -> alias (en Windows sin distinguir mayúsculas)

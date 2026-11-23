@@ -230,6 +230,36 @@ def run(pid: int, dry_run: bool = False, api=None, platform: str | None = None) 
     return res, 0 if res["ok"] else 1
 
 
+def launch_focus(pid: int) -> dict[str, Any]:
+    """Corre el auxiliar sin consola propia; devuelve su JSON (o un dict con error)."""
+    try:
+        p = subprocess.run(
+            [sys.executable, "-m", "orqobs.focus", str(pid)],
+            creationflags=DETACHED_PROCESS if sys.platform == "win32" else 0,
+            capture_output=True, timeout=5,
+        )
+        line = (p.stdout or b"").decode("utf-8", "replace").strip().splitlines()
+        return json.loads(line[-1]) if line else {"ok": False, "error": "sin respuesta"}
+    except subprocess.TimeoutExpired:
+        return {"ok": False, "error": "tiempo agotado"}
+    except Exception as e:
+        return {"ok": False, "error": type(e).__name__}
+
+
+def error_code(error: str) -> str:
+    """Código estable para que la interfaz traduzca el error al idioma elegido."""
+    e = (error or "").lower()
+    if "no encontr" in e:
+        return "not_found"
+    if "tiempo" in e:
+        return "timeout"
+    if "soportado" in e:
+        return "unsupported"
+    if "permiti" in e:
+        return "denied"
+    return "other"
+
+
 def _relaunch_detached(argv: list[str]) -> tuple[str, int] | None:
     """Si este proceso tiene consola propia (uso manual), AttachConsole fallaría: se relanza sin consola."""
     try:

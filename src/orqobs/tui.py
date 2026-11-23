@@ -11,7 +11,7 @@ from textual.binding import Binding
 from textual.widgets import DataTable, Footer, Static
 
 from .config import Config
-from .focus import DETACHED_PROCESS
+from .focus import DETACHED_PROCESS, launch_focus
 from .model import SessionInfo
 from .view import CLOSED, COLORS, action_text, ago, footer, session_label, visible
 
@@ -29,22 +29,6 @@ def pick_cursor(old_keys: list[str], old_row: int, new_keys: list[str]) -> int:
     if 0 <= old_row < len(old_keys) and old_keys[old_row] in new_keys:
         return new_keys.index(old_keys[old_row])
     return max(0, min(old_row, len(new_keys) - 1))
-
-
-def launch_focus(pid: int) -> dict:
-    """Corre el auxiliar sin consola propia; devuelve su JSON (o un dict con error)."""
-    try:
-        p = subprocess.run(
-            [sys.executable, "-m", "orqobs.focus", str(pid)],
-            creationflags=DETACHED_PROCESS if sys.platform == "win32" else 0,
-            capture_output=True, timeout=5,
-        )
-        line = (p.stdout or b"").decode("utf-8", "replace").strip().splitlines()
-        return json.loads(line[-1]) if line else {"ok": False, "error": "sin respuesta"}
-    except subprocess.TimeoutExpired:
-        return {"ok": False, "error": "tiempo agotado"}
-    except Exception as e:
-        return {"ok": False, "error": type(e).__name__}
 
 
 class OrqobsApp(App):

@@ -27,6 +27,7 @@ PROMPT_LEN = 80
 BUSY_MTIME_SECONDS = 30
 UUID_RE = re.compile(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
 NEG_CACHE_SECONDS = 60
+OPEN_FILES_TTL = 10   # open_files es caro en Windows: el mapa ruta->pid se reutiliza unos segundos
 TURN_EVENTS = ("task_started", "task_complete", "turn_aborted")
 ROLLOUT_RE = re.compile(r"^rollout-\d{4}-\d\d-\d\dT\d\d-\d\d-\d\d-(?P<id>.+)\.jsonl$")
 
@@ -127,7 +128,8 @@ class CodexAdapter:
         self._paths: dict[str, tuple[str | None, float]] = {}  # id -> (rollout, cuándo se buscó)
         self._cache: dict[str, tuple[int, int, RolloutInfo]] = {}
         self._assoc: dict[str, int] = {}                     # id -> pid (exacto) ya resuelto
-        self._open_map: dict[str, int] | None = None         # ruta -> pid, una vez por refresco
+        self._open_map: dict[str, int] | None = None         # ruta -> pid, una vez por refresco (con TTL)
+        self._open_map_t = 0.0
 
     # -- índice ------------------------------------------------------------
     def _index(self) -> dict[str, dict[str, Any]]:
@@ -230,12 +232,14 @@ class CodexAdapter:
                 except Exception:
                     continue  # AccessDenied y similares son normales
             self._open_map = m
+            self._open_map_t = time.monotonic()
         return self._open_map
 
     # -- API ---------------------------------------------------------------
     def sessions(self) -> list[SessionInfo]:
         now = self.now()
-        self._open_map = None
+        if time.monotonic() - self._open_map_t > OPEN_FILES_TTL:
+            self._open_map = None
         cutoff = now - timedelta(hours=self.config.codex_window_hours)
         index = self._index()
         recent = self._recent_rollouts()

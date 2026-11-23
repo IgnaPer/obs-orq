@@ -16,6 +16,7 @@ class Config:
     idle_after_minutes: float = 30.0
     show_closed: bool = False
     privacy_mode: bool = False
+    wait_alert_minutes: float = 5.0
     codex_window_hours: float = 24.0
     codex_live_minutes: float = 120.0
     aliases: dict[str, str] = field(default_factory=dict)
@@ -56,6 +57,11 @@ class Config:
         return best
 
 
+def config_dir(config_path: str | Path | None = None) -> Path:
+    """Directorio de config de la app (donde vive config.toml y, único archivo que se escribe, prefs.json)."""
+    return (Path(config_path) if config_path else default_config_path()).parent
+
+
 def default_config_path() -> Path:
     appdata = os.environ.get("APPDATA")
     if appdata:
@@ -79,6 +85,7 @@ def load_config(path: str | Path | None = None) -> Config:
     try:
         cfg.refresh_seconds = float(data.get("refresh_seconds", cfg.refresh_seconds))
         cfg.idle_after_minutes = float(data.get("idle_after_minutes", cfg.idle_after_minutes))
+        cfg.wait_alert_minutes = float(data.get("wait_alert_minutes", cfg.wait_alert_minutes))
         cfg.codex_window_hours = float(data.get("codex_window_hours", cfg.codex_window_hours))
         cfg.codex_live_minutes = float(data.get("codex_live_minutes", cfg.codex_live_minutes))
     except (TypeError, ValueError):
