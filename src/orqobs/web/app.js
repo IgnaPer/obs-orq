@@ -111,10 +111,10 @@
     const n = serie.length;
     const vals = serie.filter((v) => v != null);
     const max = Math.max(1, ...vals);
-    const first = serie.findIndex((v) => v != null);
-    if (first < 0) { $(id).innerHTML = ''; return; }
     const pts = [];
     serie.forEach((v, i) => { if (v != null) pts.push([(i / (n - 1)) * 100, 28 - (v / max) * 24]); });
+    // con menos de 3 puntos de historia no hay curva que mostrar (evita una barra vertical en el borde)
+    if (pts.length < 3) { $(id).innerHTML = ''; return; }
     const line = pts.map((p, i) => `${i ? 'L' : 'M'}${p[0].toFixed(2)},${p[1].toFixed(2)}`).join('');
     $(id).innerHTML = `<path class="area" d="${line}L100,30L${pts[0][0].toFixed(2)},30Z"/><path class="line" d="${line}"/>`;
   }

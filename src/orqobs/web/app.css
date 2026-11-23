@@ -150,7 +150,20 @@ tr:hover .go, .go:focus-visible { color: var(--orange); border-color: var(--bord
 @keyframes blink { 50% { opacity: .35; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 
-@media (max-width: 1180px) {
+/* Pantallas medianas (p. ej. 1920x1080 al 150 %: ~1280 px lógicos): se mantiene el diseño horizontal, más compacto. */
+@media (max-width: 1360px) {
+  .main { grid-template-columns: minmax(0, 1fr) 340px; }
+  table { min-width: 740px; }
+  col:nth-child(1) { width: 150px !important; } col:nth-child(2) { width: 30% !important; }
+  col:nth-child(3) { width: 24% !important; } col:nth-child(4) { width: 20% !important; }
+  col:nth-child(5) { width: 86px !important; } col:nth-child(6) { width: 62px !important; } col:nth-child(7) { width: 44px !important; }
+  .kpis { gap: 8px; }
+  .kv { font-size: 22px; }
+  .tl-row { grid-template-columns: 96px minmax(0, 1fr); }
+  .axis { margin-left: 106px; }
+  .ev li { grid-template-columns: 58px 124px minmax(0, 1fr); }
+}
+@media (max-width: 940px) {
   .app { height: auto; min-height: 100%; }
   .main { grid-template-columns: minmax(0, 1fr); }
   .kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }

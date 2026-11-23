@@ -125,7 +125,8 @@ def test_history_action_changes_feed_rate():
     h.update([sess(action="Edit", target="a")], 1_004_000)      # sin cambio: no cuenta
     h.update([sess(action="Edit", target="b")], 1_006_000)
     assert h.rate_now(1_007_000) == 2
-    assert sum(h.rate_series(1_007_000)) == 2
+    rs = h.rate_series(1_007_000)
+    assert sum(x or 0 for x in rs) == 2 and rs[0] is None
 
 
 def test_series_has_none_before_history():
@@ -239,3 +240,24 @@ def test_tui_flag_is_parsed():
     from orqobs.__main__ import build_parser
     assert build_parser().parse_args(["--tui"]).tui is True
     assert build_parser().parse_args([]).tui is False
+
+
+# DPI / geometría de la ventana
+def test_initial_geometry_fits_and_is_centered(monkeypatch):
+    import sys
+    if sys.platform != "win32":
+        assert gui.initial_geometry() == (1440, 900, None, None)
+        return
+    w, h, x, y = gui.initial_geometry()
+    assert gui.MIN_SIZE[0] <= w <= 1440 and 480 <= h <= 900 and x is not None and y is not None
+
+
+def test_prepare_process_is_noop_off_windows(monkeypatch):
+    monkeypatch.setattr(gui.sys, "platform", "linux")
+    gui.prepare_process()                       # no debe tocar ctypes.windll
+    assert gui.initial_geometry() == (1440, 900, None, None)
+
+
+def test_sparkline_needs_history_in_js_source():
+    js = (WEB / "app.js").read_text(encoding="utf-8")
+    assert "pts.length < 3" in js

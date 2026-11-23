@@ -46,7 +46,54 @@ def build_html() -> str:
     return html.replace("/*APP_CSS*/", css).replace("/*I18N*/", i18n_js).replace("/*APP_JS*/", js)
 
 
+APP_ID = "ObsOrq.Dashboard"   # AppUserModelID: la barra de tareas agrupa por esto y no por pythonw
+DEFAULT_SIZE = (1440, 900)    # px lógicos
+MIN_SIZE = (1000, 640)
+
+
+def prepare_process() -> None:
+    """Antes de crear la ventana (Windows): DPI per-monitor v2 y AppUserModelID propio.
+
+    Sin DPI per-monitor v2 el proceso queda system-aware y WebView2 se maqueta a 1x dentro de un área que se
+    dibuja a 1,5x (a 150 %). El AppUserModelID evita que la barra de tareas agrupe la ventana con Python.
+    """
+    if sys.platform != "win32":
+        return
+    import ctypes
+    try:
+        ctypes.windll.user32.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4))
+    except Exception:
+        pass
+    try:
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(APP_ID)
+    except Exception:
+        pass
+
+
+def initial_geometry() -> tuple[int, int, int | None, int | None]:
+    """Tamaño inicial en px lógicos que entra en el área de trabajo del monitor principal, y su posición centrada."""
+    w, h = DEFAULT_SIZE
+    if sys.platform != "win32":
+        return w, h, None, None
+    try:
+        import ctypes
+        from ctypes import wintypes
+        rc = wintypes.RECT()
+        ctypes.windll.user32.SystemParametersInfoW(0x0030, 0, ctypes.byref(rc), 0)   # SPI_GETWORKAREA (físico)
+        scale = max(1.0, ctypes.windll.user32.GetDpiForSystem() / 96.0)
+        ww, wh = (rc.right - rc.left) / scale, (rc.bottom - rc.top) / scale
+        w = int(min(w, ww * 0.9))
+        h = int(min(h, wh * 0.94))
+        w, h = max(w, 640), max(h, 480)
+        x = int(rc.left / scale + (ww - w) / 2)
+        y = int(rc.top / scale + (wh - h) / 2)
+        return w, h, x, y
+    except Exception:
+        return w, h, None, None
+
+
 def run_gui(adapters: list, config: Config, config_path: str | None = None) -> None:
+    prepare_process()
     import webview
 
     directory = config_dir(config_path)
@@ -59,8 +106,9 @@ def run_gui(adapters: list, config: Config, config_path: str | None = None) -> N
             w.on_top = value
 
     api = Api(adapters, config, prefs, directory, on_pin=on_pin)
+    w, h, x, y = initial_geometry()
     window = webview.create_window(
-        "Obs.Orq", html=build_html(), js_api=api, width=1440, height=900, min_size=(1000, 640),
+        "Obs.Orq", html=build_html(), js_api=api, width=w, height=h, x=x, y=y, min_size=MIN_SIZE,
         resizable=True, background_color="#0b0c0f", on_top=bool(prefs.values["pin"]),
     )
     holder["window"] = window

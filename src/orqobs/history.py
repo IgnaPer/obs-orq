@@ -103,10 +103,14 @@ class History:
             out.append(None if last is None else value(last))
         return out
 
-    def rate_series(self, now_ms: int) -> list[int]:
-        out = []
+    def rate_series(self, now_ms: int) -> list:
+        """Cambios de acción por minuto; None en los minutos anteriores a que se abriera la app."""
+        out: list = []
         for i in range(30):
             end = now_ms - (29 - i) * MINUTE_MS
+            if end < self.started_ms:
+                out.append(None)
+                continue
             out.append(sum(1 for t in self.actions if end - MINUTE_MS < t <= end))
         return out
 
