@@ -1,0 +1,582 @@
+<title>Obs.Orq</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: consola de monitoreo a pantalla completa. Barra superior de control, fila de paneles KPI
+   con sparklines, y debajo la tabla de sesiones (ancha) junto a una columna con línea de tiempo y eventos. */
+:root {
+  color-scheme: dark;
+  --bg: #0b0c0f;
+  --panel: #121419;
+  --panel-2: #181b21;
+  --hover: #1c2027;
+  --border: #23272e;
+  --border-2: #30353e;
+  --fg: #d8dce2;
+  --fg-2: #9ea5af;
+  --fg-3: #6b737e;
+  --blue: #4c8dff;
+  --blue-2: #8ab8ff;
+  --orange: #ff8a3d;
+  --grey: #6b737e;
+  --grey-2: #3a3f48;
+  --f-ui: "Inter", system-ui, "Segoe UI", sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+  --r: 3px;
+}
+
+html, body { height: 100%; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 13px/1.45 var(--f-ui); }
+button, input { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+.app {
+  box-sizing: border-box; height: 100%;
+  display: grid; grid-template-rows: auto auto minmax(0, 1fr); gap: 12px;
+  padding-block: 10px 14px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+
+/* ---------- barra superior ---------- */
+.top { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 18px; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
+.brand { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.brand svg { width: 18px; height: 18px; flex: none; }
+.brand b { font-weight: 600; font-size: 14px; white-space: nowrap; }
+.brand .ctx { color: var(--fg-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.live { display: flex; align-items: center; gap: 7px; color: var(--fg-2); font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.live i { width: 7px; height: 7px; border-radius: 1px; background: var(--blue); animation: blink 2s steps(2, start) infinite; }
+.tools { margin-left: auto; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.search { height: 28px; width: 220px; box-sizing: border-box; padding: 0 9px; border-radius: 2px;
+  background: var(--panel); border: 1px solid var(--border-2); color: var(--fg); }
+.search::placeholder { color: var(--fg-3); }
+.seg { display: inline-flex; border: 1px solid var(--border-2); border-radius: 2px; overflow: hidden; }
+.seg button { height: 26px; padding: 0 10px; border: 0; background: transparent; color: var(--fg-2); cursor: pointer; }
+.seg button + button { border-left: 1px solid var(--border-2); }
+.seg button[aria-pressed="true"] { background: var(--hover); color: var(--fg); }
+.seg.lang button { padding: 0 8px; font-size: 11.5px; font-weight: 600; letter-spacing: .06em; }
+.seg.lang button[aria-pressed="true"] { color: var(--orange); }
+.tg { height: 28px; display: inline-flex; align-items: center; gap: 6px; padding: 0 10px; cursor: pointer;
+  border: 1px solid var(--border-2); border-radius: 2px; background: transparent; color: var(--fg-2); white-space: nowrap; }
+.tg svg { width: 14px; height: 14px; }
+.tg:hover { color: var(--fg); background: var(--panel); }
+.tg[aria-pressed="true"] { color: var(--fg); border-color: var(--blue); background: color-mix(in srgb, var(--blue) 12%, transparent); }
+.tg.icon { width: 28px; padding: 0; justify-content: center; }
+
+/* ---------- KPI ---------- */
+.kpis { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; }
+.kpi { --c: var(--fg); text-align: left; padding: 10px 12px 0; cursor: pointer; overflow: hidden;
+  background: var(--panel); border: 1px solid var(--border); border-radius: var(--r); display: flex; flex-direction: column; }
+.kpi.static { cursor: default; }
+.kpi:not(.static):hover { border-color: var(--border-2); background: var(--panel-2); }
+.kpi[aria-pressed="true"] { border-color: var(--c); }
+.kh { display: flex; justify-content: space-between; gap: 8px; font-size: 11px; font-weight: 500; letter-spacing: .06em; text-transform: uppercase; color: var(--fg-2); }
+.kh small { font-size: 10.5px; letter-spacing: .04em; text-transform: none; color: var(--fg-3); white-space: nowrap; }
+.kv { margin-top: 4px; font-size: 26px; font-weight: 600; line-height: 1.15; color: var(--c); font-variant-numeric: tabular-nums; }
+.ks { font-size: 12px; color: var(--fg-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.spark { display: block; width: calc(100% + 24px); height: 30px; margin: 8px -12px 0; }
+.spark .area { fill: var(--c); opacity: .12; }
+.spark .line { fill: none; stroke: var(--c); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.c-blue { --c: var(--blue); } .c-blue2 { --c: var(--blue-2); } .c-orange { --c: var(--orange); }
+.c-grey { --c: var(--grey); } .c-grey2 { --c: var(--grey-2); } .c-fg { --c: var(--fg); }
+
+/* ---------- paneles ---------- */
+.main { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 12px; min-height: 0; }
+.side { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 12px; min-height: 0; }
+.panel { background: var(--panel); border: 1px solid var(--border); border-radius: var(--r); display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+.ph { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--border); min-height: 22px; }
+.pt { font-weight: 600; font-size: 12.5px; white-space: nowrap; }
+.pm { margin-left: auto; color: var(--fg-3); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chip { display: inline-flex; align-items: center; gap: 6px; height: 20px; padding: 0 7px; border-radius: 2px; cursor: pointer;
+  border: 1px solid var(--border-2); background: var(--panel-2); color: var(--fg); font-size: 11.5px; }
+.chip[hidden] { display: none; }
+.pb { overflow: auto; min-height: 0; flex: 1; }
+
+/* ---------- tabla ---------- */
+table { width: 100%; min-width: 880px; border-collapse: collapse; table-layout: fixed; }
+thead th { position: sticky; top: 0; z-index: 1; background: var(--panel); text-align: left; font-weight: 500;
+  font-size: 11px; letter-spacing: .05em; text-transform: uppercase; color: var(--fg-3); padding: 8px 12px; border-bottom: 1px solid var(--border); }
+tbody tr { cursor: pointer; }
+tbody tr:hover { background: var(--hover); }
+tbody tr:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
+tbody tr.closed { color: var(--fg-3); }
+td { padding: 0 12px; height: 46px; border-bottom: 1px solid var(--border); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
+.st { display: inline-flex; align-items: center; gap: 8px; color: var(--c); font-weight: 500; }
+.st i { width: 8px; height: 8px; border-radius: 1px; background: var(--c); flex: none; }
+tr.live-row .st i { animation: blink 1.6s steps(2, start) infinite; }
+.ses b { display: block; font-weight: 500; overflow: hidden; text-overflow: ellipsis; }
+.ses small { display: block; font-size: 11.5px; color: var(--fg-3); overflow: hidden; text-overflow: ellipsis; }
+.tool { display: inline-block; padding: 0 5px; margin-right: 6px; border-radius: 2px; border: 1px solid var(--border-2);
+  font-size: 10.5px; letter-spacing: .04em; text-transform: uppercase; color: var(--fg-2); }
+.ped { color: var(--fg-2); }
+.now { font-family: var(--f-mono); font-size: 12px; color: var(--fg-2); }
+.now b { font-weight: 500; color: var(--fg); }
+.num { font-family: var(--f-mono); font-size: 12px; font-variant-numeric: tabular-nums; color: var(--fg-2); }
+.num.warn { color: var(--orange); }
+.oc { color: var(--fg-3); font-style: italic; }
+.go { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 2px; cursor: pointer;
+  border: 1px solid transparent; background: transparent; color: var(--fg-3); }
+.go svg { width: 15px; height: 15px; }
+tr:hover .go, .go:focus-visible { color: var(--orange); border-color: var(--border-2); }
+.go:disabled { visibility: hidden; }
+.empty td { height: 90px; text-align: center; color: var(--fg-3); cursor: default; }
+
+.compact td { height: 32px; }
+.compact .ses small { display: none; }
+
+/* ---------- línea de tiempo ---------- */
+.tl { padding: 10px 12px 8px; display: flex; flex-direction: column; gap: 7px; }
+.tl-row { display: grid; grid-template-columns: 116px minmax(0, 1fr); gap: 10px; align-items: center; }
+.tl-row span { font-size: 12px; color: var(--fg-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.track { position: relative; height: 12px; background: var(--panel-2); }
+.seg-s { position: absolute; top: 0; bottom: 0; background: var(--c); }
+.axis { position: relative; height: 14px; margin-left: 126px; margin-right: 12px; border-top: 1px solid var(--border); }
+.axis span { position: absolute; top: 2px; transform: translateX(-50%); font: 10.5px var(--f-mono); color: var(--fg-3); }
+.axis span:first-child { transform: none; }
+.axis span:last-child { transform: translateX(-100%); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; padding: 0 12px 10px; font-size: 11.5px; color: var(--fg-3); }
+.legend i { display: inline-block; width: 8px; height: 8px; border-radius: 1px; background: var(--c); margin-right: 6px; }
+
+/* ---------- eventos ---------- */
+.ev { list-style: none; margin: 0; padding: 0; }
+.ev li { display: grid; grid-template-columns: 64px 140px minmax(0, 1fr); gap: 10px; align-items: center;
+  padding: 6px 12px; border-bottom: 1px solid var(--border); font-size: 12.5px; }
+.ev time { font: 12px var(--f-mono); color: var(--fg-3); font-variant-numeric: tabular-nums; }
+.ev .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg-2); }
+
+/* ---------- aviso ---------- */
+.toast { position: fixed; z-index: 5; right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  display: flex; align-items: center; gap: 10px; max-width: min(420px, calc(100% - 32px));
+  padding: 10px 14px; background: var(--panel-2); border: 1px solid var(--border-2); border-radius: var(--r);
+  font-size: 12.5px; opacity: 0; transform: translateY(4px); transition: opacity .2s, transform .2s; pointer-events: none; }
+.toast.on { opacity: 1; transform: none; }
+.toast svg { width: 15px; height: 15px; color: var(--orange); flex: none; }
+
+@keyframes blink { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+@media (max-width: 1180px) {
+  .app { height: auto; min-height: 100%; }
+  .main { grid-template-columns: minmax(0, 1fr); }
+  .kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .main > .panel .pb { max-height: 560px; }
+}
+@media (max-width: 620px) {
+  .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tools { margin-left: 0; }
+  .search { width: 100%; }
+  .tools > * { flex: 1 1 auto; }
+}
+</style>
+
+<div class="app">
+  <header class="top">
+    <div class="brand">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <defs><mask id="lunaCorte"><rect width="24" height="24" fill="#fff"/><circle cx="14.4" cy="10.32" r="6.4" fill="#000"/></mask></defs>
+        <circle cx="11.04" cy="12.48" r="7.44" fill="#e8743b" mask="url(#lunaCorte)"/>
+        <circle cx="16.8" cy="6.96" r="1.3" fill="#4a90e2"/>
+      </svg>
+      <b>Obs.Orq</b><span class="ctx" data-i18n="tagline"></span>
+    </div>
+    <div class="live"><i></i><span><span data-i18n="live"></span> · <span id="clock">--:--:--</span></span></div>
+    <div class="tools">
+      <input class="search" id="q" type="search" data-i18n-ph="search" data-i18n-aria="search">
+      <div class="seg" role="group" data-i18n-aria="toolGroup">
+        <button type="button" data-tool="" aria-pressed="true" data-i18n="all"></button>
+        <button type="button" data-tool="claude" aria-pressed="false">Claude</button>
+        <button type="button" data-tool="codex" aria-pressed="false">Codex</button>
+      </div>
+      <button class="tg" id="tPriv" type="button" aria-pressed="false" data-i18n-title="privacyTip">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l18 18"/><path d="M10.6 5.1A10.7 10.7 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4.1M6.6 6.6C3.8 8.4 2 12 2 12s3.5 7 10 7a9.8 9.8 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg><span data-i18n="privacy"></span></button>
+      <button class="tg" id="tCompact" type="button" aria-pressed="false" data-i18n-title="compactTip">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span data-i18n="compact"></span></button>
+      <button class="tg" id="tClosed" type="button" aria-pressed="false" data-i18n-title="closedTip">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v11h14V8M10 12h4"/></svg><span data-i18n="closedBtn"></span></button>
+      <button class="tg" id="tPin" type="button" aria-pressed="false" data-i18n-title="pinTip">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16v5M9 3h6l-1 6 3.5 3.5h-11L10 9 9 3z"/></svg><span data-i18n="pin"></span></button>
+      <button class="tg icon" id="tCfg" type="button" data-i18n-aria="settings" data-i18n-title="settings">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></svg></button>
+      <div class="seg lang" role="group" data-i18n-aria="langGroup">
+        <button type="button" data-lang="es" aria-pressed="true" lang="es" title="Español">ES</button>
+        <button type="button" data-lang="en" aria-pressed="false" lang="en" title="English">EN</button>
+      </div>
+    </div>
+  </header>
+
+  <section class="kpis" data-i18n-aria="summary">
+    <button class="kpi c-blue" type="button" data-f="activas" aria-pressed="false">
+      <span class="kh"><span data-i18n="kAct"></span><small data-i18n="clickFilter"></small></span><span class="kv" id="kAct">0</span><span class="ks" id="kActS"></span>
+      <svg class="spark" id="spAct" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"></svg>
+    </button>
+    <button class="kpi c-orange" type="button" data-f="esperando" aria-pressed="false">
+      <span class="kh"><span data-i18n="kWait"></span></span><span class="kv" id="kWait">0</span><span class="ks" id="kWaitS"></span>
+      <svg class="spark" id="spWait" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"></svg>
+    </button>
+    <button class="kpi c-grey" type="button" data-f="inactiva" aria-pressed="false">
+      <span class="kh"><span data-i18n="kIdle"></span></span><span class="kv" id="kIdle">0</span><span class="ks" data-i18n="kIdleS"></span>
+      <svg class="spark" id="spIdle" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"></svg>
+    </button>
+    <button class="kpi c-grey2" type="button" data-f="cerrada" aria-pressed="false">
+      <span class="kh"><span data-i18n="kClosed"></span></span><span class="kv" id="kClosed">0</span><span class="ks" data-i18n="kClosedS"></span>
+      <svg class="spark" id="spClosed" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"></svg>
+    </button>
+    <div class="kpi static c-fg" id="kMaxBox">
+      <span class="kh"><span data-i18n="kMax"></span></span><span class="kv" id="kMax">0s</span><span class="ks" id="kMaxS"></span>
+      <svg class="spark" id="spMax" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"></svg>
+    </div>
+    <div class="kpi static c-blue2">
+      <span class="kh"><span data-i18n="kRate"></span></span><span class="kv" id="kRate">0</span><span class="ks" data-i18n="kRateS"></span>
+      <svg class="spark" id="spRate" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"></svg>
+    </div>
+  </section>
+
+  <div class="main">
+    <section class="panel" data-i18n-aria="sessions">
+      <div class="ph">
+        <span class="pt" data-i18n="sessions"></span>
+        <button class="chip" id="chip" type="button" hidden></button>
+        <span class="pm" id="tMeta"></span>
+      </div>
+      <div class="pb">
+        <table id="tbl">
+          <colgroup>
+            <col style="width:170px"><col style="width:24%"><col style="width:27%"><col style="width:23%">
+            <col style="width:76px"><col style="width:76px"><col style="width:52px">
+          </colgroup>
+          <thead><tr><th data-i18n="thState"></th><th data-i18n="thSession"></th><th data-i18n="thPrompt"></th><th data-i18n="thNow"></th><th data-i18n="thSince"></th><th>PID</th><th><span class="sr" data-i18n="thFocus"></span></th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <div class="side">
+      <section class="panel" data-i18n-aria="timeline">
+        <div class="ph"><span class="pt" data-i18n="timeline"></span><span class="pm" data-i18n="last30"></span></div>
+        <div class="tl" id="tl"></div>
+        <div class="axis"><span>-30m</span><span style="left:33.33%">-20m</span><span style="left:66.66%">-10m</span><span style="left:100%" data-i18n="now"></span></div>
+        <div class="legend" id="legend"></div>
+      </section>
+      <section class="panel" data-i18n-aria="events">
+        <div class="ph"><span class="pt" data-i18n="events"></span><span class="pm" data-i18n="stateChanges"></span></div>
+        <div class="pb"><ul class="ev" id="ev"></ul></div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>
+  <span id="toastT"></span>
+</div>
+
+<script>
+(() => {
+  // ---------- textos ES / EN ----------
+  const I18N = {
+    es: {
+      tagline: 'Observabilidad en orquestación de IA · datos de ejemplo', live: 'En vivo · refresco 2 s',
+      search: 'Filtrar por sesión o proyecto', toolGroup: 'Herramienta', all: 'Todas', langGroup: 'Idioma',
+      privacy: 'Privacidad', privacyTip: 'Oculta pedidos y acciones', compact: 'Compacto', compactTip: 'Filas más bajas',
+      closedBtn: 'Cerradas', closedTip: 'Incluye sesiones cerradas', pin: 'Siempre visible', pinTip: 'Mantiene la ventana sobre las demás',
+      settings: 'Ajustes', summary: 'Resumen',
+      kAct: 'Activas', clickFilter: 'clic para filtrar', kWait: 'Esperándote', kIdle: 'Inactivas', kIdleS: 'sin actividad hace más de 30 min',
+      kClosed: 'Cerradas', kClosedS: 'últimas 24 h', kMax: 'Espera máxima', kRate: 'Acciones / min', kRateS: 'herramientas ejecutadas',
+      oldest: 'la más antigua: {x}', noneWaiting: 'ninguna sesión te espera', over: 'supera el umbral de 5 min', threshold: 'umbral: 5 min',
+      sessions: 'Sesiones', meta: '{n} de {m} sesiones · orden: estado y antigüedad', filter: 'Filtro: {f}',
+      fActivas: 'activas', fEsperando: 'esperándote', fInactiva: 'inactivas', fCerrada: 'cerradas',
+      thState: 'Estado', thSession: 'Sesión', thPrompt: 'Pedido', thNow: 'Ahora', thSince: 'Hace', thFocus: 'Foco',
+      hidden: 'oculto', replied: 'respondió', empty: 'No hay sesiones que coincidan con el filtro.',
+      bring: 'Traer ventana al frente', bringX: 'Traer al frente: {x}',
+      timeline: 'Línea de tiempo', last30: 'últimos 30 min', now: 'ahora', since: '{e} desde {t}',
+      events: 'Eventos', stateChanges: 'cambios de estado',
+      toastFocus: 'Ventana al frente: {x}', toastClosed: 'La sesión está cerrada', pinOn: 'Siempre visible: activado', pinOff: 'Siempre visible: desactivado',
+      cfg: 'Los ajustes viven en tu config local',
+      sTrabajando: 'trabajando', sComando: 'corriendo comando', sEsperando: 'esperándote', sInactiva: 'inactiva', sCerrada: 'cerrada',
+    },
+    en: {
+      tagline: 'AI orchestration observability · sample data', live: 'Live · 2 s refresh',
+      search: 'Filter by session or project', toolGroup: 'Tool', all: 'All', langGroup: 'Language',
+      privacy: 'Privacy', privacyTip: 'Hides prompts and actions', compact: 'Compact', compactTip: 'Shorter rows',
+      closedBtn: 'Closed', closedTip: 'Include closed sessions', pin: 'Always on top', pinTip: 'Keeps the window above the others',
+      settings: 'Settings', summary: 'Summary',
+      kAct: 'Active', clickFilter: 'click to filter', kWait: 'Waiting for you', kIdle: 'Idle', kIdleS: 'no activity for over 30 min',
+      kClosed: 'Closed', kClosedS: 'last 24 h', kMax: 'Longest wait', kRate: 'Actions / min', kRateS: 'tool calls',
+      oldest: 'oldest: {x}', noneWaiting: 'no session is waiting', over: 'over the 5 min threshold', threshold: 'threshold: 5 min',
+      sessions: 'Sessions', meta: '{n} of {m} sessions · sorted by state and age', filter: 'Filter: {f}',
+      fActivas: 'active', fEsperando: 'waiting', fInactiva: 'idle', fCerrada: 'closed',
+      thState: 'State', thSession: 'Session', thPrompt: 'Prompt', thNow: 'Now', thSince: 'Since', thFocus: 'Focus',
+      hidden: 'hidden', replied: 'replied', empty: 'No sessions match the filter.',
+      bring: 'Bring window to front', bringX: 'Bring to front: {x}',
+      timeline: 'Timeline', last30: 'last 30 min', now: 'now', since: '{e} since {t}',
+      events: 'Events', stateChanges: 'state changes',
+      toastFocus: 'Window brought to front: {x}', toastClosed: 'This session is closed', pinOn: 'Always on top: on', pinOff: 'Always on top: off',
+      cfg: 'Settings live in your local config',
+      sTrabajando: 'working', sComando: 'running command', sEsperando: 'waiting for you', sInactiva: 'idle', sCerrada: 'closed',
+    },
+  };
+  let lang = 'es';
+  try { const v = localStorage.getItem('obsorq.lang'); if (v === 'en' || v === 'es') lang = v; } catch (e) { /* sin almacenamiento */ }
+  const t = (k, vars) => (I18N[lang][k] ?? I18N.es[k] ?? k).replace(/\{(\w+)\}/g, (_, n) => (vars && vars[n] != null ? vars[n] : ''));
+  const cap = (k) => k.charAt(0).toUpperCase() + k.slice(1);
+
+  const E = {
+    trabajando: { c: 'c-blue', g: 'activas', o: 0, live: true },
+    comando:    { c: 'c-blue2', g: 'activas', o: 0, live: true },
+    esperando:  { c: 'c-orange', g: 'esperando', o: 1 },
+    inactiva:   { c: 'c-grey', g: 'inactiva', o: 2 },
+    cerrada:    { c: 'c-grey2', g: 'cerrada', o: 3 },
+  };
+  const label = (e) => t(`s${cap(e)}`);
+  const MIN = 60000, WIN = 30 * MIN;
+  const t0 = Date.now();
+  const ago = (m) => t0 - m * MIN;
+  const REPLIED = null;  // acción "respondió": se muestra traducida
+
+  // Datos de ejemplo (inventados). hist: segmentos {e, t} en orden ascendente.
+  const S = [
+    { id: 'a', tool: 'claude', alias: 'Proyecto demo', titulo: 'Refactor del parser de fechas', pid: 18452,
+      pedido: 'Que el parser acepte fechas con zona horaria y sume tests', ahora: ['Edit', 'src/parser/fechas.py'],
+      hist: [{ e: 'esperando', t: ago(40) }, { e: 'trabajando', t: ago(27) }, { e: 'esperando', t: ago(16) }, { e: 'trabajando', t: ago(9) }] },
+    { id: 'b', tool: 'codex', alias: 'Monitor', titulo: 'Revisión adversarial del adaptador', pid: 21460,
+      pedido: 'Revisá el adaptador nuevo y demostrá cada defecto con un test', ahora: ['exec', 'pytest review -q'],
+      hist: [{ e: 'trabajando', t: ago(22) }] },
+    { id: 'c', tool: 'claude', alias: 'Monitor', titulo: 'Dashboard de sesiones', pid: 24312,
+      pedido: 'Rediseñá el mockup con estética de herramienta de monitoreo', ahora: REPLIED,
+      hist: [{ e: 'esperando', t: ago(45) }, { e: 'trabajando', t: ago(19) }, { e: 'esperando', t: ago(6.2) }] },
+    { id: 'd', tool: 'claude', alias: 'Reportes', titulo: 'Informe semanal de ventas', pid: 12096,
+      pedido: 'Generá el PDF del informe y validá los totales', ahora: ['Bash', 'npm run build:informe'],
+      hist: [{ e: 'esperando', t: ago(50) }, { e: 'trabajando', t: ago(12) }, { e: 'comando', t: ago(1.6) }] },
+    { id: 'e', tool: 'claude', alias: 'API pagos demo', titulo: 'Timeouts en el endpoint de cobros', pid: 7712,
+      pedido: 'Revisá por qué el endpoint de cobros tarda más de 3 s', ahora: REPLIED,
+      hist: [{ e: 'trabajando', t: ago(33) }, { e: 'esperando', t: ago(14.3) }] },
+    { id: 'f', tool: 'codex', alias: 'Proyecto demo', titulo: 'Limpieza de dependencias', pid: 9930,
+      pedido: 'Quitá las dependencias que no se usan y corré los tests', ahora: ['exec', 'pip list --not-required'],
+      hist: [{ e: 'esperando', t: ago(31) }, { e: 'trabajando', t: ago(3.4) }] },
+    { id: 'g', tool: 'claude', alias: 'Base demo', titulo: 'Migración de esquema de clientes', pid: 8264,
+      pedido: 'Prepará la migración de la tabla de clientes', ahora: REPLIED,
+      hist: [{ e: 'trabajando', t: ago(80) }, { e: 'esperando', t: ago(71) }, { e: 'inactiva', t: ago(41) }] },
+    { id: 'h', tool: 'codex', alias: 'Infra demo', titulo: 'Pipeline de integración continua', pid: null,
+      pedido: 'Agregá el paso de lint al pipeline', ahora: ['exec', 'make lint'],
+      hist: [{ e: 'trabajando', t: ago(130) }, { e: 'cerrada', t: ago(118) }] },
+  ];
+
+  const ACC = {
+    claude: [['Read', 'docs/fechas.md'], ['Edit', 'src/parser/fechas.py'], ['Bash', 'pytest -q tests/test_fechas.py'], ['Grep', 'parse_iso']],
+    codex: [['exec', 'pytest review -q'], ['exec', 'rg "open\\(" src'], ['exec', 'python -m orqobs --once']],
+  };
+
+  const ui = { priv: false, compact: false, closed: false, pin: false, f: null, tool: '', q: '' };
+  const $ = (id) => document.getElementById(id);
+  const cur = (s) => s.hist[s.hist.length - 1];
+  const est = (s) => cur(s).e;
+  const at = (s, T) => { let e = s.hist[0].e; for (const h of s.hist) { if (h.t <= T) e = h.e; else break; } return e; };
+  const secs = (s) => Math.max(0, Math.floor((Date.now() - cur(s).t) / 1000));
+  const fmt = (x) => x < 60 ? `${x}s` : x < 3600 ? `${Math.floor(x / 60)}m ${String(x % 60).padStart(2, '0')}s` : `${Math.floor(x / 3600)}h ${String(Math.floor(x % 3600 / 60)).padStart(2, '0')}m`;
+  const hhmmss = (ms) => new Date(ms).toLocaleTimeString(lang, { hour12: false });
+
+  const eventos = [];
+  for (const s of S) s.hist.forEach((h, i) => { if (i > 0 && h.t > t0 - WIN) eventos.push({ t: h.t, s, to: h.e }); });
+  eventos.sort((a, b) => b.t - a.t);
+  const rate = Array.from({ length: 30 }, (_, i) => 3 + ((i * 7) % 6) + (i % 4 === 0 ? 2 : 0));
+  let rateNow = 4;
+
+  function el(tag, cls, text) { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
+
+  function aplicarTextos() {
+    document.documentElement.lang = lang;
+    for (const n of document.querySelectorAll('[data-i18n]')) n.textContent = t(n.dataset.i18n);
+    for (const n of document.querySelectorAll('[data-i18n-ph]')) n.placeholder = t(n.dataset.i18nPh);
+    for (const n of document.querySelectorAll('[data-i18n-aria]')) n.setAttribute('aria-label', t(n.dataset.i18nAria));
+    for (const n of document.querySelectorAll('[data-i18n-title]')) n.title = t(n.dataset.i18nTitle);
+    for (const b of document.querySelectorAll('.lang button')) b.setAttribute('aria-pressed', String(b.dataset.lang === lang));
+    $('legend').replaceChildren(...Object.keys(E).map((k) => { const s = el('span', E[k].c); s.append(el('i'), document.createTextNode(label(k))); return s; }));
+  }
+
+  function visibles() {
+    const q = ui.q.trim().toLowerCase();
+    return S.filter((s) => (ui.closed || ui.f === 'cerrada' || est(s) !== 'cerrada')
+        && (!ui.f || E[est(s)].g === ui.f)
+        && (!ui.tool || s.tool === ui.tool)
+        && (!q || `${s.titulo} ${s.alias} ${s.tool}`.toLowerCase().includes(q)))
+      .sort((a, b) => E[est(a)].o - E[est(b)].o || (E[est(a)].o === 1 ? secs(b) - secs(a) : secs(a) - secs(b)));
+  }
+
+  let toastK;
+  function aviso(msg) { $('toastT').textContent = msg; const n = $('toast'); n.classList.add('on'); clearTimeout(toastK); toastK = setTimeout(() => n.classList.remove('on'), 1800); }
+  const foco = (s) => aviso(est(s) === 'cerrada' ? t('toastClosed') : t('toastFocus', { x: s.titulo }));
+
+  function fila(s) {
+    const e = E[est(s)];
+    const tr = el('tr', `${e.live ? 'live-row' : ''}${est(s) === 'cerrada' ? ' closed' : ''}`);
+    tr.tabIndex = 0; tr.dataset.id = s.id;
+    const st = el('span', `st ${e.c}`); st.append(el('i'), document.createTextNode(label(est(s))));
+    const td1 = el('td'); td1.append(st);
+    const td2 = el('td', 'ses');
+    const b = el('b'); b.append(el('span', 'tool', s.tool), document.createTextNode(s.titulo));
+    td2.append(b, el('small', null, s.alias));
+    const td3 = el('td', 'ped');
+    const td4 = el('td', 'now');
+    if (ui.priv) { td3.append(el('span', 'oc', t('hidden'))); td4.append(el('span', 'oc', t('hidden'))); }
+    else {
+      td3.textContent = s.pedido; td3.title = s.pedido;
+      if (!s.ahora) td4.textContent = t('replied');
+      else { td4.append(el('b', null, s.ahora[0]), document.createTextNode(` ${s.ahora[1]}`)); td4.title = s.ahora.join(' '); }
+    }
+    const x = secs(s);
+    const td5 = el('td', `num${est(s) === 'esperando' && x > 300 ? ' warn' : ''}`, fmt(x)); td5.dataset.age = s.id;
+    const td6 = el('td', 'num', s.pid ?? '—');
+    const td7 = el('td');
+    const go = el('button', 'go'); go.type = 'button'; go.title = t('bring'); go.setAttribute('aria-label', t('bringX', { x: s.titulo }));
+    go.disabled = est(s) === 'cerrada';
+    go.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>';
+    go.addEventListener('click', (ev) => { ev.stopPropagation(); foco(s); });
+    td7.append(go);
+    tr.append(td1, td2, td3, td4, td5, td6, td7);
+    tr.addEventListener('click', () => foco(s));
+    tr.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') foco(s); });
+    return tr;
+  }
+
+  function spark(id, serie) {
+    const max = Math.max(1, ...serie);
+    const pts = serie.map((v, i) => [(i / (serie.length - 1)) * 100, 28 - (v / max) * 24]);
+    const line = pts.map((p, i) => `${i ? 'L' : 'M'}${p[0].toFixed(2)},${p[1].toFixed(2)}`).join('');
+    $(id).innerHTML = `<path class="area" d="${line}L100,30L0,30Z"/><path class="line" d="${line}"/>`;
+  }
+  const serie = (fn) => { const now = Date.now(); return Array.from({ length: 30 }, (_, i) => fn(now - (29 - i) * MIN)); };
+
+  function renderKpis() {
+    const n = (g) => S.filter((s) => E[est(s)].g === g).length;
+    const act = S.filter((s) => E[est(s)].g === 'activas');
+    $('kAct').textContent = act.length;
+    $('kActS').textContent = `${act.filter((s) => s.tool === 'claude').length} Claude · ${act.filter((s) => s.tool === 'codex').length} Codex`;
+    const esp = S.filter((s) => est(s) === 'esperando').sort((a, b) => secs(b) - secs(a));
+    $('kWait').textContent = esp.length;
+    $('kWaitS').textContent = esp.length ? t('oldest', { x: esp[0].titulo }) : t('noneWaiting');
+    $('kIdle').textContent = n('inactiva');
+    $('kClosed').textContent = n('cerrada');
+    const max = esp.length ? secs(esp[0]) : 0;
+    $('kMax').textContent = fmt(max);
+    $('kMaxBox').className = `kpi static ${max > 300 ? 'c-orange' : 'c-fg'}`;
+    $('kMaxS').textContent = max > 300 ? t('over') : t('threshold');
+    $('kRate').textContent = rateNow;
+    const cuenta = (g) => (T) => S.filter((s) => E[at(s, T)].g === g).length;
+    spark('spAct', serie(cuenta('activas')));
+    spark('spWait', serie(cuenta('esperando')));
+    spark('spIdle', serie(cuenta('inactiva')));
+    spark('spClosed', serie(cuenta('cerrada')));
+    spark('spMax', serie((T) => Math.max(0, ...S.map((s) => {
+      if (at(s, T) !== 'esperando') return 0;
+      let ini = s.hist[0].t; for (const h of s.hist) { if (h.t <= T) ini = h.t; else break; } return (T - ini) / 1000;
+    }))));
+    spark('spRate', [...rate.slice(1), rateNow]);
+    for (const k of document.querySelectorAll('.kpi[data-f]')) k.setAttribute('aria-pressed', String(ui.f === k.dataset.f));
+  }
+
+  function renderTabla() {
+    const fid = document.activeElement?.closest?.('tr')?.dataset?.id;
+    const vs = visibles();
+    const rows = $('rows');
+    if (!vs.length) { const tr = el('tr', 'empty'); const td = el('td', null, t('empty')); td.colSpan = 7; tr.append(td); rows.replaceChildren(tr); }
+    else rows.replaceChildren(...vs.map(fila));
+    $('tbl').classList.toggle('compact', ui.compact);
+    $('tMeta').textContent = t('meta', { n: vs.length, m: S.length });
+    const chip = $('chip');
+    if (ui.f) { chip.hidden = false; chip.textContent = `${t('filter', { f: t(`f${cap(ui.f)}`) })}  ×`; } else chip.hidden = true;
+    if (fid) { const r = rows.querySelector(`tr[data-id="${fid}"]`); if (r) r.focus({ preventScroll: true }); }
+  }
+
+  function renderTimeline() {
+    const now = Date.now(), from = now - WIN;
+    $('tl').replaceChildren(...visibles().map((s) => {
+      const row = el('div', 'tl-row');
+      const tr = el('div', 'track');
+      s.hist.forEach((h, i) => {
+        const a = Math.max(h.t, from), b = i + 1 < s.hist.length ? s.hist[i + 1].t : now;
+        if (b <= from) return;
+        const seg = el('div', `seg-s ${E[h.e].c}`);
+        seg.style.left = `${((a - from) / WIN) * 100}%`;
+        seg.style.width = `${((b - a) / WIN) * 100}%`;
+        seg.title = t('since', { e: label(h.e), t: hhmmss(h.t) });
+        tr.append(seg);
+      });
+      row.append(el('span', null, s.titulo), tr);
+      return row;
+    }));
+  }
+
+  function renderEventos() {
+    $('ev').replaceChildren(...eventos.slice(0, 16).map((v) => {
+      const li = el('li');
+      const st = el('span', `st ${E[v.to].c}`); st.append(el('i'), document.createTextNode(label(v.to)));
+      li.append(el('time', null, hhmmss(v.t)), st, el('span', 't', v.s.titulo));
+      return li;
+    }));
+  }
+
+  const todo = () => { renderKpis(); renderTabla(); renderTimeline(); renderEventos(); };
+
+  // ---------- controles ----------
+  for (const b of document.querySelectorAll('.lang button')) b.addEventListener('click', () => {
+    lang = b.dataset.lang;
+    try { localStorage.setItem('obsorq.lang', lang); } catch (e) { /* sin almacenamiento */ }
+    aplicarTextos(); reloj(); todo();
+  });
+  for (const k of document.querySelectorAll('.kpi[data-f]')) k.addEventListener('click', () => { ui.f = ui.f === k.dataset.f ? null : k.dataset.f; todo(); });
+  $('chip').addEventListener('click', () => { ui.f = null; todo(); });
+  for (const b of document.querySelectorAll('.seg [data-tool]')) b.addEventListener('click', () => {
+    ui.tool = b.dataset.tool;
+    for (const o of document.querySelectorAll('.seg [data-tool]')) o.setAttribute('aria-pressed', String(o === b));
+    todo();
+  });
+  $('q').addEventListener('input', (ev) => { ui.q = ev.target.value; renderTabla(); renderTimeline(); });
+  const toggle = (id, key, after) => $(id).addEventListener('click', () => { ui[key] = !ui[key]; $(id).setAttribute('aria-pressed', String(ui[key])); after && after(); });
+  toggle('tPriv', 'priv', renderTabla);
+  toggle('tCompact', 'compact', renderTabla);
+  toggle('tClosed', 'closed', () => { renderTabla(); renderTimeline(); });
+  toggle('tPin', 'pin', () => aviso(ui.pin ? t('pinOn') : t('pinOff')));
+  $('tCfg').addEventListener('click', () => aviso(t('cfg')));
+  $('rows').addEventListener('keydown', (ev) => {
+    if (ev.key !== 'ArrowDown' && ev.key !== 'ArrowUp') return;
+    const rs = [...$('rows').querySelectorAll('tr[data-id]')]; const i = rs.indexOf(document.activeElement);
+    if (i < 0) return; ev.preventDefault();
+    rs[ev.key === 'ArrowDown' ? Math.min(i + 1, rs.length - 1) : Math.max(i - 1, 0)].focus();
+  });
+
+  // ---------- tiempo real simulado ----------
+  setInterval(() => {
+    for (const n of document.querySelectorAll('[data-age]')) {
+      const s = S.find((x) => x.id === n.dataset.age); if (!s) continue;
+      const x = secs(s); n.textContent = fmt(x); n.classList.toggle('warn', est(s) === 'esperando' && x > 300);
+    }
+  }, 1000);
+  function reloj() { $('clock').textContent = hhmmss(Date.now()); }
+  setInterval(reloj, 2000);
+
+  const cambiar = (s, e, ahora) => { s.hist.push({ e, t: Date.now() }); s.ahora = ahora; eventos.unshift({ t: Date.now(), s, to: e }); };
+  let paso = 0;
+  setInterval(() => {
+    paso += 1;
+    for (const s of S) {
+      if (est(s) === 'trabajando' && s.ahora) { const p = ACC[s.tool]; s.ahora = p[(p.findIndex((x) => x[1] === s.ahora[1]) + 1) % p.length]; rateNow += 1; }
+    }
+    if (paso % 3 === 0) {
+      const a = S.find((s) => s.id === 'a'), c = S.find((s) => s.id === 'c'), d = S.find((s) => s.id === 'd');
+      if (est(a) === 'trabajando') cambiar(a, 'esperando', REPLIED); else cambiar(a, 'trabajando', ['Read', 'docs/fechas.md']);
+      if (paso % 6 === 0) { if (est(d) === 'comando') cambiar(d, 'trabajando', ['Read', 'informe/totales.csv']); else cambiar(d, 'comando', ['Bash', 'npm run build:informe']); }
+      if (paso % 9 === 0 && est(c) === 'esperando' && secs(c) > 40) cambiar(c, 'trabajando', ['Edit', 'docs/mockup/dashboard.html']);
+      else if (paso % 9 === 0 && est(c) === 'trabajando') cambiar(c, 'esperando', REPLIED);
+    }
+    if (paso % 15 === 0) { rate.shift(); rate.push(rateNow); rateNow = 0; }
+    todo();
+  }, 4000);
+
+  aplicarTextos();
+  reloj();
+  todo();
+})();
+</script>

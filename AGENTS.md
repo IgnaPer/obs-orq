@@ -3,7 +3,8 @@
 Las reglas de este repo están en `CLAUDE.md` y valen igual para Codex: **leelo antes de actuar**. En resumen:
 
 1. Solo lectura sobre `~/.claude` y `~/.codex`; nunca abrir `*.key`, `auth.json`, `*.sqlite*` ni archivos de
-   bloqueo.
+   bloqueo. La única escritura permitida de la app es `prefs.json` en su propio directorio de config
+   (`%APPDATA%\orqobs\`), nunca en esas carpetas.
 2. La app no interrumpe sesiones: la única acción permitida es traer al frente una ventana cuando el usuario lo pide
    (Enter o clic sobre la fila/tarjeta).
 3. Sin datos reales en el repo (fixtures inventadas, sin rutas con nombres de usuario, hosts, IPs ni empresas). Para

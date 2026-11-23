@@ -7,6 +7,9 @@ El repo está pensado para publicarse: el código es genérico y todo lo persona
 
 1. **Solo lectura** sobre `~/.claude` y `~/.codex`: abrir siempre en modo lectura; jamás escribir, renombrar,
    borrar ni bloquear archivos ahí. **No leer** `*.key`, `auth.json` ni nada que parezca credencial.
+   **Única escritura permitida de la app:** `prefs.json` dentro de su propio directorio de config
+   (`%APPDATA%\orqobs\` o equivalente), nunca en `~/.claude` ni `~/.codex`. `prefs.json` ilegible → defaults.
+   (El motor WebView2 de la ventana mantiene su propia caché; no es una escritura de la app.)
 2. **No interrumpir sesiones:** nada de mensajes, sockets (`messagingSocketPath`), stdin, señales ni hooks que
    bloqueen. La app observa; la **única** acción permitida es traer al frente la ventana de una sesión cuando el
    usuario lo pide (Enter o clic sobre la fila/tarjeta), sin escribirle, sin enviarle teclas ni entrada (ver `docs/BRIEF_F1b_foco.md`).
