@@ -1,4 +1,4 @@
-# Orquestador de Observabilidad
+# Obs.Orq — Observabilidad en orquestación de IA
 
 Monitor de terminal (Textual), **solo lectura**, que muestra qué sesiones locales de IA están vivas y qué está
 haciendo cada una. Soporta Claude Code y Codex.
