@@ -20,24 +20,38 @@ def build_parser() -> argparse.ArgumentParser:
     return p
 
 
+class CombinedAdapter:
+    def __init__(self, adapters) -> None:
+        self.adapters = adapters
+
+    def sessions(self):
+        out = []
+        for a in self.adapters:
+            try:
+                out += a.sessions()
+            except Exception:
+                continue
+        return out
+
+
 def format_table(rows: list[list[str]]) -> str:
     widths = [max(len(r[i]) for r in rows) for i in range(len(rows[0]))]
     return "\n".join("  ".join(c.ljust(w) for c, w in zip(r, widths)).rstrip() for r in rows)
 
 
-def once(adapter: ClaudeAdapter, show_closed: bool, privacy: bool, no_text: bool, out=None) -> int:
+def once(adapter, show_closed: bool, privacy: bool, no_text: bool, out=None) -> int:
     out = out or sys.stdout
     now = datetime.now()
     sessions = adapter.sessions()
     shown = visible(sessions, show_closed)
     if no_text:
-        rows = [["Herramienta", "Id", "Estado", "Hace", "Acción"]]
+        rows = [["Herramienta", "Id", "PID", "Estado", "Hace", "Acción"]]
         for s in shown:
-            rows.append([s.tool, s.session_id[:8], s.state, ago(s.since, now), s.action_name])
+            rows.append([s.tool, s.session_id[:8], str(s.pid or ""), s.state, ago(s.since, now), s.action_name])
     else:
-        rows = [["Herramienta", "Sesión", "Estado", "Hace", "Pedido", "Ahora"]]
+        rows = [["Herramienta", "PID", "Sesión", "Estado", "Hace", "Pedido", "Ahora"]]
         for s in shown:
-            rows.append([s.tool, session_label(s), s.state, ago(s.since, now),
+            rows.append([s.tool, str(s.pid or ""), session_label(s), s.state, ago(s.since, now),
                          "" if privacy else s.last_prompt, "" if privacy else action_text(s)])
     print(format_table(rows), file=out)
     print(footer(shown, now), file=out)
@@ -52,11 +66,11 @@ def main(argv: list[str] | None = None) -> int:
             pass
     args = build_parser().parse_args(argv)
     cfg = load_config(args.config)
-    adapter = ClaudeAdapter(args.home, cfg)
+    adapters = [ClaudeAdapter(args.home, cfg)]
     if args.once:
-        return once(adapter, cfg.show_closed, cfg.privacy_mode, args.no_text)
+        return once(CombinedAdapter(adapters), cfg.show_closed, cfg.privacy_mode, args.no_text)
     from .tui import run_tui
-    run_tui([adapter], cfg)
+    run_tui(adapters, cfg)
     return 0
 
 

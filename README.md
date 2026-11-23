@@ -30,7 +30,17 @@ python -m orqobs --config RUTA --home RUTA
 python -m pytest
 ```
 
-Teclas: `q` salir, `r` refrescar, `c` mostrar/ocultar cerradas, `p` modo privacidad.
+Teclas: `q` salir, `r` refrescar, `c` mostrar/ocultar cerradas, `p` modo privacidad, `enter` traer al frente la
+ventana de la sesión seleccionada.
+
+### Enter: traer la ventana al frente (única acción de la app)
+
+Es lo único que la app hace sobre una sesión: trae su ventana a primer plano, sin escribirle ni enviarle teclas o
+entrada. Corre en un proceso auxiliar sin consola (`python -m orqobs.focus <pid> [--dry-run]`, solo Windows, solo
+`ctypes` y `psutil`). `--dry-run` resuelve la ventana y la reporta sin tocarla.
+
+Limitación conocida: si la sesión está en una pestaña no activa de Windows Terminal, se trae la ventana pero no se
+cambia de pestaña.
 
 ## Configuración
 

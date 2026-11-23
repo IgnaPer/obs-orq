@@ -27,7 +27,10 @@ def ago(since: datetime | None, now: datetime) -> str:
 
 
 def sort_key(s: SessionInfo):
-    ts = s.since.timestamp() if s.since else 0.0
+    try:
+        ts = s.since.timestamp() if s.since else 0.0
+    except (OSError, OverflowError, ValueError):
+        ts = 0.0
     if s.state in WORKING:
         return (0, -ts)
     if s.state == WAITING:
