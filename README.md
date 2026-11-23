@@ -23,6 +23,9 @@ haciendo cada una. Soporta Claude Code y Codex.
 
 ## Cómo correr
 
+Instalación de un clic (Windows): ejecutar `instalar.bat`. Busca Python (o lo instala con winget), crea `.venv`,
+instala las dependencias y deja un acceso directo con icono en el Escritorio.
+
 ```
 observar.bat                          # crea .venv la primera vez y abre el monitor
 python -m orqobs                      # TUI
