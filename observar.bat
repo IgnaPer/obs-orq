@@ -11,6 +11,13 @@ if not exist ".venv\.orqobs-installed" (
     if errorlevel 1 goto :fail
     echo ok> ".venv\.orqobs-installed"
 )
+rem Dashboard sin consola (pythonw); --tui, --once y --help se quedan en la consola.
+echo %* | findstr /i /c:"--tui" /c:"--once" /c:"--help" >nul
+if not errorlevel 1 goto :consola
+start "" ".venv\Scripts\pythonw.exe" -m orqobs %*
+exit /b 0
+
+:consola
 ".venv\Scripts\python.exe" -m orqobs %*
 exit /b %errorlevel%
 

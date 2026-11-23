@@ -28,7 +28,8 @@ instala las dependencias y deja un acceso directo con icono en el Escritorio.
 
 ```
 observar.bat                          # crea .venv la primera vez y abre el monitor
-python -m orqobs                      # TUI
+python -m orqobs                      # dashboard de escritorio (ventana, sin consola con pythonw)
+python -m orqobs --tui                # TUI de terminal
 python -m orqobs --once               # tabla en texto
 python -m orqobs --once --no-text     # sin títulos, alias, rutas ni pedidos
 python -m orqobs --config RUTA --home RUTA
@@ -38,7 +39,16 @@ python -m pytest
 Acceso directo con icono en el Escritorio: `powershell -ExecutionPolicy Bypass -File tools\crear_acceso_directo.ps1`
 (el icono es `assets/orqobs.ico`; se regenera con `tools/make_icon.py`, que necesita Pillow solo para eso).
 
-Teclas: `q` salir, `r` refrescar, `c` mostrar/ocultar cerradas, `p` modo privacidad, `enter` traer al frente la
+Dashboard (pywebview, WebView2): ventana nativa en modo oscuro con resumen, tabla de sesiones, línea de tiempo y
+eventos; selector ES/EN, privacidad, compacto, cerradas y siempre visible. Clic en una fila (o Enter / botón) trae su
+ventana al frente. Sin servidor ni puerto y sin red: las fuentes (Inter, IBM Plex Mono, licencia OFL) van
+empaquetadas. Con privacidad activa el pedido y el objetivo ni siquiera cruzan el puente hacia la página. El
+historial (línea de tiempo, eventos, sparklines) vive en memoria desde que se abre la app.
+
+Preferencias: `prefs.json` en la carpeta de config (`%APPDATA%\orqobs\`), el único archivo que escribe la app.
+`wait_alert_minutes` en `config.toml` define el umbral naranja de «Espera máxima».
+
+Teclas de la TUI: `q` salir, `r` refrescar, `c` mostrar/ocultar cerradas, `p` modo privacidad, `enter` traer al frente la
 ventana de la sesión seleccionada.
 
 ### Enter: traer la ventana al frente (única acción de la app)

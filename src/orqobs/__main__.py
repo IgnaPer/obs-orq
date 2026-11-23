@@ -13,6 +13,7 @@ from .view import action_text, ago, footer, session_label, visible
 
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="orqobs", description="Monitor de solo lectura de sesiones locales de IA")
+    p.add_argument("--tui", action="store_true", help="abre la TUI de terminal en vez del dashboard")
     p.add_argument("--once", action="store_true", help="imprime la tabla en texto y sale")
     p.add_argument("--no-text", action="store_true",
                    help="con --once: omite título, alias, cwd, pedido y objetivo")
@@ -70,8 +71,12 @@ def main(argv: list[str] | None = None) -> int:
     adapters = [ClaudeAdapter(args.home, cfg), CodexAdapter(args.home, cfg)]
     if args.once:
         return once(CombinedAdapter(adapters), cfg.show_closed, cfg.privacy_mode, args.no_text)
-    from .tui import run_tui
-    run_tui(adapters, cfg)
+    if args.tui:
+        from .tui import run_tui
+        run_tui(adapters, cfg)
+        return 0
+    from .gui import run_gui
+    run_gui(adapters, cfg, args.config)
     return 0
 
 
