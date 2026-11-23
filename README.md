@@ -1,0 +1,46 @@
+# Orquestador de Observabilidad
+
+Monitor de terminal (Textual), **solo lectura**, que muestra qué sesiones locales de IA están vivas y qué está
+haciendo cada una. Fase actual: Claude Code (F1). Codex queda para F2.
+
+## Qué lee y qué no
+
+- Lee `~/.claude/sessions/<pid>.json` (registro de procesos vivos) y la cola de
+  `~/.claude/projects/*/<sessionId>.jsonl` (transcripts).
+- Todo se abre en modo lectura; nunca escribe, renombra, borra ni bloquea archivos de `~/.claude` ni `~/.codex`.
+- **No** lee archivos `*.key`, `auth.json` ni nada parecido a credenciales, ni los identificadores de cuenta de los
+  transcripts.
+- No envía mensajes, no usa sockets, stdin ni señales sobre las sesiones, y no usa la red.
+
+## Privacidad
+
+- Tecla `p` (o `privacy_mode = true`): oculta Pedido y Ahora, útil al compartir pantalla.
+- `[redact]` en la config aplica expresiones regulares al título, pedido y acción antes de mostrarlos.
+- `python -m orqobs --once --no-text` imprime solo herramienta, id corto, estado, hace y nombre de acción.
+- El repo no contiene datos personales: lo personal vive en la config local.
+
+## Cómo correr
+
+```
+observar.bat                          # crea .venv la primera vez y abre el monitor
+python -m orqobs                      # TUI
+python -m orqobs --once               # tabla en texto
+python -m orqobs --once --no-text     # sin títulos, alias, rutas ni pedidos
+python -m orqobs --config RUTA --home RUTA
+python -m pytest
+```
+
+Teclas: `q` salir, `r` refrescar, `c` mostrar/ocultar cerradas, `p` modo privacidad.
+
+## Configuración
+
+Ruta: `%APPDATA%\orqobs\config.toml` (Windows) o `$XDG_CONFIG_HOME/orqobs/config.toml` /
+`~/.config/orqobs/config.toml`; `--config` la reemplaza. Sin archivo se usan los valores por defecto.
+Ver `config.example.toml`.
+
+## Desarrollo
+
+Hook de fugas: `git config core.hooksPath .githooks`. `python tools/check_leaks.py --all` revisa todo lo versionado.
+Una lista local de términos (`blocklist.txt` junto a la config) se usa solo en el hook y no se imprime.
+
+Licencia MIT.
