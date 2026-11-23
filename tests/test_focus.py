@@ -115,6 +115,13 @@ def test_hidden_pseudo_window_uses_owner():
     assert r["hwnd"] == 200 and r["cls"] == "CASCADIA_HOSTING_WINDOW_CLASS" and r["via"] == "consola"
 
 
+def test_visible_pseudo_console_window_still_uses_owner():
+    api = FakeApi(console=100, visible={100: True, 200: True}, owner={100: 200},
+                  classes={100: "PseudoConsoleWindow", 200: "CASCADIA_HOSTING_WINDOW_CLASS"})
+    r, _ = focus.run(1, dry_run=True, api=api, platform="win32")
+    assert r["hwnd"] == 200
+
+
 def test_hidden_pseudo_window_falls_back_to_root_owner():
     api = FakeApi(console=100, visible={100: False, 300: True}, root_owner={100: 300})
     r, _ = focus.run(1, dry_run=True, api=api, platform="win32")
@@ -126,6 +133,27 @@ def test_attach_failure_uses_ancestors():
                   visible={400: True, 500: True}, win_pid={400: 30, 500: 20})
     r, code = focus.run(10, dry_run=True, api=api, platform="win32")
     assert code == 0 and r["via"] == "ancestros" and r["hwnd"] == 500  # el ancestro más cercano
+
+
+def test_own_console_released_and_retry():
+    api = FakeApi()
+    attempts = []
+    orig = api.attach_console
+
+    def flaky(pid):
+        attempts.append(1)
+        return len(attempts) > 1 and orig(pid)
+
+    api.attach_console = flaky
+    r, code = focus.run(1, dry_run=True, api=api, platform="win32")
+    assert code == 0 and len(attempts) == 2 and api.calls.count(("free",)) == 2
+
+
+def test_ancestors_skip_pseudoconsole_windows():
+    api = FakeApi(attach_ok=False, ancestors=[10, 20], windows=[400, 500], visible={400: True, 500: True},
+                  win_pid={400: 10, 500: 20}, classes={400: "PseudoConsoleWindow", 500: "CASCADIA_HOSTING_WINDOW_CLASS"})
+    r, _ = focus.run(10, dry_run=True, api=api, platform="win32")
+    assert r["hwnd"] == 500
 
 
 def test_nothing_found():

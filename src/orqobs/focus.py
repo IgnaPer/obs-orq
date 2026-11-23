@@ -152,7 +152,11 @@ def _result(ok: bool = False, hwnd: int = 0, cls: str = "", via: str = "", visib
 def _via_console(api, pid: int) -> int:
     """AttachConsole -> GetConsoleWindow -> FreeConsole inmediato. 0 si no se pudo."""
     if not api.attach_console(pid):
-        return 0
+        # El lanzador de python.exe del venv puede dejarle una consola propia a este proceso: AttachConsole
+        # falla con acceso denegado mientras tenga una. Se suelta la propia (no afecta a nadie más) y se reintenta.
+        api.free_console()
+        if not api.attach_console(pid):
+            return 0
     try:
         hwnd = api.get_console_window()
     finally:
@@ -162,7 +166,8 @@ def _via_console(api, pid: int) -> int:
 
 def _via_ancestors(api, pid: int) -> int:
     pids = list(api.ancestor_pids(pid))
-    windows = [h for h in api.enum_windows() if h and api.is_visible(h)]
+    windows = [h for h in api.enum_windows()
+               if h and api.is_visible(h) and api.class_name(h) != "PseudoConsoleWindow"]
     by_pid: dict[int, int] = {}
     for h in windows:
         by_pid.setdefault(api.window_pid(h), h)
@@ -175,9 +180,10 @@ def _via_ancestors(api, pid: int) -> int:
 def resolve(api, pid: int) -> dict[str, Any]:
     hwnd = _via_console(api, pid)
     if hwnd:
-        if not api.is_visible(hwnd):
+        # ConPTY devuelve una pseudoventana (oculta o no): la ventana real es su dueña
+        if not api.is_visible(hwnd) or api.class_name(hwnd) == "PseudoConsoleWindow":
             hwnd = api.get_window(hwnd, GW_OWNER) or api.get_ancestor(hwnd, GA_ROOTOWNER) or hwnd
-        if api.is_visible(hwnd):
+        if api.is_visible(hwnd) and api.class_name(hwnd) != "PseudoConsoleWindow":
             return _result(True, hwnd, api.class_name(hwnd), "consola", True)
     hwnd = _via_ancestors(api, pid)
     if hwnd:
