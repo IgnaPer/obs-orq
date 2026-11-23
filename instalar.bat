@@ -1,7 +1,7 @@
 @echo off
 chcp 65001 >nul
 cd /d "%~dp0"
-echo Orquestador de Observabilidad - instalacion
+echo Obs.Orq (Observabilidad en orquestacion de IA) - instalacion
 
 set "PY="
 py -3 --version >nul 2>&1 && set "PY=py -3"
@@ -25,7 +25,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "tools\crear_acceso_directo.
 if errorlevel 1 goto :fail
 
 echo.
-echo Listo. Abri "Orquestador de Observabilidad" desde el Escritorio.
+echo Listo. Abri "Obs.Orq" desde el Escritorio.
 exit /b 0
 
 :nopython

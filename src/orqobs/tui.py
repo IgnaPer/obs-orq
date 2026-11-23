@@ -48,7 +48,8 @@ def launch_focus(pid: int) -> dict:
 
 
 class OrqobsApp(App):
-    TITLE = "Orquestador de Observabilidad"
+    TITLE = "Obs.Orq"
+    SUB_TITLE = "Observabilidad en orquestación de IA"
     BINDINGS = [
         Binding("q", "quit", "salir"),
         Binding("r", "refresh", "refrescar"),

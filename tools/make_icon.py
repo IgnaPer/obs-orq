@@ -1,39 +1,34 @@
-"""Genera assets/orqobs.ico: estrella de 8 rayos naranja sobre grafito (solo desarrollo; requiere Pillow).
+"""Genera assets/orqobs.ico: luna creciente naranja con punto azul sobre grafito (solo desarrollo; requiere Pillow).
 
     python tools/make_icon.py
 """
 from __future__ import annotations
 
-import math
 from pathlib import Path
 
 from PIL import Image, ImageDraw
 
 BG = (24, 28, 36, 255)        # grafito
 ACCENT = (232, 116, 59, 255)  # naranja
+BLUE = (74, 144, 226, 255)
 SIZE = 1024                   # se dibuja grande y se reduce (suaviza bordes)
 
 
-def ray(draw: ImageDraw.ImageDraw, cx: float, cy: float, angle: float, length: float, width: float) -> None:
-    """Rayo afilado: base ancha en el centro, punta fina."""
-    ux, uy = math.cos(angle), math.sin(angle)
-    px, py = -uy, ux
-    tip = (cx + ux * length, cy + uy * length)
-    b1 = (cx + px * width, cy + py * width)
-    b2 = (cx - px * width, cy - py * width)
-    draw.polygon([b1, tip, b2], fill=ACCENT)
-
-
 def render() -> Image.Image:
+    """Luna creciente naranja con un punto azul (el observador) sobre grafito."""
     img = Image.new("RGBA", (SIZE, SIZE), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
     d.rounded_rectangle([0, 0, SIZE - 1, SIZE - 1], radius=SIZE // 8, fill=BG)
     c = SIZE / 2
-    for i in range(8):
-        long_ray = i % 2 == 0
-        ray(d, c, c, math.radians(i * 45 - 90), SIZE * (0.38 if long_ray else 0.30), SIZE * (0.055 if long_ray else 0.045))
-    r = SIZE * 0.06
-    d.ellipse([c - r, c - r, c + r, c + r], fill=ACCENT)
+    r = SIZE * 0.31
+    cx, cy = c - SIZE * 0.04, c + SIZE * 0.02
+    d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=ACCENT)
+    # se recorta un disco desplazado para dejar la forma de luna creciente
+    ox, oy, r2 = cx + SIZE * 0.14, cy - SIZE * 0.09, r * 0.86
+    d.ellipse([ox - r2, oy - r2, ox + r2, oy + r2], fill=BG)
+    # punto azul de observación
+    px, py, pr = c + SIZE * 0.20, c - SIZE * 0.21, SIZE * 0.05
+    d.ellipse([px - pr, py - pr, px + pr, py + pr], fill=BLUE)
     return img
 
 
