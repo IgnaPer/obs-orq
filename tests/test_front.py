@@ -301,3 +301,12 @@ def test_css_narrow_layout_has_no_horizontal_scroll_rule():
     css = (WEB / "app.css").read_text(encoding="utf-8")
     block = css[css.index("max-width: 1360px"):css.index("max-width: 940px")]
     assert "table { min-width: 0; }" in block and "width: 200px" in block
+
+
+def test_installer_script_matches_app_constants():
+    from pathlib import Path
+    from orqobs import gui, singleton
+    iss = (Path(__file__).resolve().parents[1] / "installer" / "obsorq.iss").read_text(encoding="utf-8")
+    assert f'AppUserModelID: "{gui.APP_ID}"' in iss
+    assert f"AppMutex={singleton.MUTEX_NAME}" in iss
+    assert "PrivilegesRequired=lowest" in iss

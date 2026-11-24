@@ -13,6 +13,7 @@ dependencies = ["textual", "psutil", "pywebview"]
 
 [project.optional-dependencies]
 dev = ["pytest"]
+build = ["pyinstaller", "pillow"]
 
 [project.scripts]
 orqobs = "orqobs.__main__:main"

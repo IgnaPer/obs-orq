@@ -21,9 +21,21 @@ haciendo cada una. Soporta Claude Code y Codex.
 - `python -m orqobs --once --no-text` imprime solo herramienta, id corto, estado, hace y nombre de acción.
 - El repo no contiene datos personales: lo personal vive en la config local.
 
-## Cómo correr
+## Instalar
 
-Instalación de un clic (Windows): ejecutar `instalar.bat`. Busca Python (o lo instala con winget), crea `.venv`,
+Camino principal (Windows, sin Python ni internet en el equipo de destino): ejecutar `ObsOrq-Setup-<versión>.exe`.
+Instala sin administrador en `%LOCALAPPDATA%\Programs\Obs.Orq` (se puede cambiar), crea el acceso en el menú Inicio y,
+a elección, en el Escritorio y «Iniciar con Windows». Incluye `Obs.Orq.exe` (dashboard) y `orqobs.exe` (consola:
+`--tui`, `--once`). Se desinstala desde Configuración → Aplicaciones; la desinstalación borra la carpeta de la app y
+**deja** `%APPDATA%\orqobs` (configuración y preferencias). El dashboard necesita WebView2 (Windows 11 lo trae); si
+falta, el asistente avisa dónde descargarlo.
+
+Para generar el setup: `powershell -ExecutionPolicy Bypass -File toolsuild_installer.ps1` (PyInstaller + Inno Setup 6;
+`winget install -e --id JRSoftware.InnoSetup --scope user`). Sale en `dist\`.
+
+## Cómo correr (desarrollo)
+
+Instalación para desarrollo (Windows): ejecutar `instalar.bat`. Busca Python (o lo instala con winget), crea `.venv`,
 instala las dependencias y deja un acceso directo con icono en el Escritorio.
 
 ```

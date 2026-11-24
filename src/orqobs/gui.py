@@ -196,7 +196,7 @@ def _set_taskbar_identity(window) -> None:
         exe = Path(sys.executable)
         pyw = exe.with_name("pythonw.exe") if exe.with_name("pythonw.exe").is_file() else exe
         props = {
-            2: f'"{pyw}" -m orqobs',          # RelaunchCommand
+            2: f'"{sys.executable}"' if FROZEN else f'"{pyw}" -m orqobs',   # RelaunchCommand
             3: f"{ICON},0",                  # RelaunchIconResource
             4: "Obs.Orq",                    # RelaunchDisplayNameResource
             5: APP_ID,                       # ID
