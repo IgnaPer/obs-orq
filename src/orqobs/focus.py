@@ -14,6 +14,7 @@ import argparse
 import json
 import subprocess
 import sys
+from pathlib import Path
 from typing import Any
 
 GW_OWNER = 4
@@ -230,11 +231,26 @@ def run(pid: int, dry_run: bool = False, api=None, platform: str | None = None) 
     return res, 0 if res["ok"] else 1
 
 
+def helper_command(args: list[str]) -> list[str]:
+    """Comando del auxiliar de foco. Congelado (PyInstaller) no existe ``-m``: se usa ``orqobs.exe --focus-helper``
+    (el exe de consola, junto a Obs.Orq.exe); en desarrollo, ``python -m orqobs.focus``."""
+    if getattr(sys, "frozen", False):
+        return [str(Path(sys.executable).with_name("orqobs.exe")), "--focus-helper", *args]
+    return [sys.executable, "-m", "orqobs.focus", *args]
+
+
+def focus_in_process(pid: int) -> dict[str, Any]:
+    """Foco dentro del proceso (para el dashboard: no tiene consola propia, así que AttachConsole sirve y el
+    clic ocurre con la ventana propia en primer plano). Sin subproceso; llamar fuera del hilo de UI."""
+    res, _code = run(pid)
+    return res
+
+
 def launch_focus(pid: int) -> dict[str, Any]:
     """Corre el auxiliar sin consola propia; devuelve su JSON (o un dict con error)."""
     try:
         p = subprocess.run(
-            [sys.executable, "-m", "orqobs.focus", str(pid)],
+            helper_command([str(pid)]),
             creationflags=DETACHED_PROCESS if sys.platform == "win32" else 0,
             capture_output=True, timeout=5,
         )
@@ -265,7 +281,7 @@ def _relaunch_detached(argv: list[str]) -> tuple[str, int] | None:
     try:
         if Win32().own_console_window() == 0:
             return None
-        p = subprocess.run([sys.executable, "-m", "orqobs.focus", "--child", *argv],
+        p = subprocess.run(helper_command(["--child", *argv]),
                            creationflags=DETACHED_PROCESS, capture_output=True, timeout=10, text=True)
         return p.stdout, p.returncode
     except Exception:

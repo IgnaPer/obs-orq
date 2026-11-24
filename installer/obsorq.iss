@@ -1,6 +1,6 @@
-; Obs.Orq - instalador (Inno Setup 6). Compilar con tools\build_installer.ps1 (pasa /DAppVersion y /DSourceDir).
+; Obs.Orq - instalador (Inno Setup 6), solo en ingles; la app tiene su propio selector ES/EN. Compilar con tools\build_installer.ps1 (pasa /DAppVersion y /DSourceDir).
 #ifndef AppVersion
-  #define AppVersion "0.1.0"
+  #define AppVersion "0.1.1"
 #endif
 #ifndef SourceDir
   #define SourceDir "..\build\dist\Obs.Orq"
@@ -15,8 +15,6 @@ AppPublisher=Obs.Orq contributors
 DefaultDirName={localappdata}\Programs\Obs.Orq
 PrivilegesRequired=lowest
 WizardStyle=modern
-ShowLanguageDialog=auto
-LanguageDetectionMethod=uilanguage
 DisableProgramGroupPage=yes
 DisableReadyPage=yes
 DisableDirPage=no
@@ -34,15 +32,11 @@ WizardImageFile=art\wizard-100.bmp,art\wizard-125.bmp,art\wizard-150.bmp,art\wiz
 WizardSmallImageFile=art\small-100.bmp,art\small-125.bmp,art\small-150.bmp,art\small-175.bmp,art\small-200.bmp,art\small-225.bmp,art\small-250.bmp
 
 [Languages]
-Name: "spanish"; MessagesFile: "compiler:Languages\Spanish.isl"
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [CustomMessages]
-spanish.StartupTask=Iniciar Obs.Orq con Windows
 english.StartupTask=Start Obs.Orq with Windows
-spanish.LaunchApp=Abrir Obs.Orq
 english.LaunchApp=Open Obs.Orq
-spanish.NoWebView2=No se encontró Microsoft Edge WebView2 Runtime, que el dashboard necesita (Windows 11 lo trae). Puedes continuar e instalarlo después desde:%n%nhttps://developer.microsoft.com/microsoft-edge/webview2/
 english.NoWebView2=Microsoft Edge WebView2 Runtime was not found; the dashboard needs it (Windows 11 includes it). You can continue and install it later from:%n%nhttps://developer.microsoft.com/microsoft-edge/webview2/
 
 [Tasks]

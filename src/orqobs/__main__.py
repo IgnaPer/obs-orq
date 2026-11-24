@@ -66,6 +66,10 @@ def main(argv: list[str] | None = None) -> int:
             stream.reconfigure(encoding="utf-8")
         except (AttributeError, ValueError):
             pass
+    raw = list(sys.argv[1:] if argv is None else argv)
+    if raw and raw[0] == "--focus-helper":          # auxiliar de foco (uso interno; oculto en --help)
+        from .focus import main as focus_main
+        return focus_main(raw[1:])
     args = build_parser().parse_args(argv)
     cfg = load_config(args.config)
     adapters = [ClaudeAdapter(args.home, cfg), CodexAdapter(args.home, cfg)]

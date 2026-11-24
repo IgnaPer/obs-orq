@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "orqobs"
-version = "0.1.0"
+version = "0.1.1"
 description = "Monitor de terminal, solo lectura, de sesiones locales de IA"
 readme = "README.md"
 license = { text = "MIT" }

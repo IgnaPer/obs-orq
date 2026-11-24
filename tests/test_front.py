@@ -310,3 +310,58 @@ def test_installer_script_matches_app_constants():
     assert f'AppUserModelID: "{gui.APP_ID}"' in iss
     assert f"AppMutex={singleton.MUTEX_NAME}" in iss
     assert "PrivilegesRequired=lowest" in iss
+
+
+def test_helper_command_dev_vs_frozen(monkeypatch, tmp_path):
+    from orqobs import focus
+    monkeypatch.delattr(focus.sys, "frozen", raising=False)
+    assert focus.helper_command(["12"]) == [focus.sys.executable, "-m", "orqobs.focus", "12"]
+    exe = tmp_path / "Obs.Orq.exe"
+    monkeypatch.setattr(focus.sys, "frozen", True, raising=False)
+    monkeypatch.setattr(focus.sys, "executable", str(exe))
+    cmd = focus.helper_command(["--child", "12"])
+    assert cmd == [str(tmp_path / "orqobs.exe"), "--focus-helper", "--child", "12"]
+    assert "-m" not in cmd
+
+
+def test_launch_focus_and_child_use_frozen_command(monkeypatch, tmp_path):
+    from orqobs import focus
+    monkeypatch.setattr(focus.sys, "frozen", True, raising=False)
+    monkeypatch.setattr(focus.sys, "executable", str(tmp_path / "orqobs.exe"))
+    seen = []
+
+    class P:
+        stdout = b'{"ok": true}\n'
+        returncode = 0
+
+    monkeypatch.setattr(focus.subprocess, "run", lambda cmd, **kw: seen.append(cmd) or P())
+    assert focus.launch_focus(7)["ok"] is True
+    assert seen[0] == [str(tmp_path / "orqobs.exe"), "--focus-helper", "7"]
+    monkeypatch.setattr(focus.Win32, "own_console_window", lambda self: 1)
+    monkeypatch.setattr(focus.Win32, "__init__", lambda self: None)
+    focus._relaunch_detached(["7"])
+    assert seen[1] == [str(tmp_path / "orqobs.exe"), "--focus-helper", "--child", "7"]
+
+
+def test_gui_focus_runs_in_process_without_subprocess(monkeypatch):
+    from orqobs import bridge, focus
+    called = []
+    monkeypatch.setattr(focus, "run", lambda pid, dry_run=False, api=None, platform=None: called.append(pid) or ({"ok": True}, 0))
+    monkeypatch.setattr(focus.subprocess, "run", lambda *a, **k: (_ for _ in ()).throw(AssertionError("subproceso")))
+    import inspect
+    assert inspect.signature(bridge.Api.__init__).parameters["launch"].default is focus.focus_in_process
+    assert focus.focus_in_process(99) == {"ok": True} and called == [99]
+
+
+def test_focus_helper_flag_routes_to_focus_main(monkeypatch):
+    from orqobs import __main__ as m, focus
+    got = []
+    monkeypatch.setattr(focus, "main", lambda argv: got.append(argv) or 0)
+    assert m.main(["--focus-helper", "5", "--dry-run"]) == 0 and got == [["5", "--dry-run"]]
+    assert "--focus-helper" not in m.build_parser().format_help()
+
+
+def test_installer_is_english_only():
+    from pathlib import Path
+    iss = (Path(__file__).resolve().parents[1] / "installer" / "obsorq.iss").read_text(encoding="utf-8")
+    assert "Spanish" not in iss and "spanish" not in iss and "ShowLanguageDialog" not in iss

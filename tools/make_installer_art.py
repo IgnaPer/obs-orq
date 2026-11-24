@@ -48,7 +48,7 @@ def large(w: int, h: int) -> Image.Image:
     d.rectangle([0, 0, W, int(H * 0.012)], fill=ACCENT)           # filete superior fino
     moon(d, W / 2, H * 0.36, W * 0.27, BG)
     d.text((W / 2, H * 0.62), "Obs.Orq", font=font(int(W * 0.16), True), fill=TEXT, anchor="mm")
-    sub = ("Observabilidad", "en orquestación de IA")
+    sub = ("Observability in", "AI orchestration")
     for i, line in enumerate(sub):
         d.text((W / 2, H * (0.69 + i * 0.04)), line, font=font(int(W * 0.082)), fill=MUTED, anchor="mm")
     return img.resize((w, h), Image.LANCZOS)

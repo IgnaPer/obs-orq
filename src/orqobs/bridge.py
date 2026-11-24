@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from .config import Config
-from .focus import error_code, launch_focus
+from .focus import error_code, focus_in_process
 from .history import GROUPS, History, session_key, state_key
 from .model import SessionInfo
 from .prefs import Prefs
@@ -29,7 +29,7 @@ def _ms(dt) -> int | None:
 
 class Api:
     def __init__(self, adapters: list, config: Config, prefs: Prefs, config_dir: Path,
-                 launch: Callable[[int], dict] = launch_focus, clock: Callable[[], float] = time.time,
+                 launch: Callable[[int], dict] = focus_in_process, clock: Callable[[], float] = time.time,
                  on_pin: Callable[[bool], None] | None = None) -> None:
         self._adapters = adapters
         self._config = config
