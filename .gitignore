@@ -7,3 +7,6 @@ config.toml
 Orquestador de Observabilidad.bat
 build/
 dist/
+
+# arte del asistente: lo genera tools/make_installer_art.py durante el build
+installer/art/
